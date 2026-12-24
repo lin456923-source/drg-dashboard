@@ -24,7 +24,8 @@ button{font:inherit;color:inherit}
 <body>
 
 <style>
-#map{position:fixed;inset:0;background:var(--bg)}
+#map{position:fixed;inset:0;background:var(--bg);z-index:0}
+.leaflet-marker-pane{z-index:900!important}
 .leaflet-container{background:var(--bg);font-family:inherit}
 :root:not(.day) .leaflet-tile{filter:invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9)}
 .leaflet-control-attribution{font-size:9px;background:color-mix(in srgb,var(--bg) 60%,transparent)!important;color:var(--s)!important}
@@ -292,7 +293,7 @@ addEventListener('resize', layout);
 addEventListener('orientationchange', () => setTimeout(layout, 300));
 
 /* ---------- map ---------- */
-const arrow = '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(10,132,255,.22)"/><path d="M23 6 33 34 23 28 13 34z" fill="#0a84ff" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+const arrow = '<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="34" fill="rgba(10,132,255,.25)" stroke="#fff" stroke-width="3"/><path d="M38 10 54 58 38 47 22 58z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>';
 function initMap() {
   if (!window.L) return;
   map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5, rotate: true, bearing: 0, rotateControl: false, touchRotate: false}).setView([25.0339, 121.5645], 16);
@@ -301,7 +302,7 @@ function initMap() {
   tiles.on('tileload', () => { tileOk = true; });
   tiles.on('tileerror', () => { tileErr++; });
   track = L.polyline([], {color: '#4aa3ff', weight: 6, opacity: .85, lineCap: 'round', lineJoin: 'round'}).addTo(map);
-  me = L.marker([25.0339, 121.5645], {icon: L.divIcon({className: 'me', html: arrow, iconSize: [46, 46], iconAnchor: [23, 23]}), interactive: false}).addTo(map);
+  me = L.marker([25.0339, 121.5645], {icon: L.divIcon({className: 'me', html: arrow, iconSize: [76, 76], iconAnchor: [38, 38]}), interactive: false, zIndexOffset: 1000}).addTo(map);
   // only the rider's own finger stops the map following: a drag, or a two-finger pinch or a mouse wheel
   const free = () => { follow = false; freeAt = Date.now(); root.classList.add('free'); };
   map.on('dragstart', free);
@@ -312,7 +313,7 @@ const zoomFor = v => v < 25 ? 17 : v < 55 ? 16 : v < 90 ? 15 : 14.5;
 function recenter(anim) {
   if (!map || !pos) return;
   const z = zoomFor(target), size = map.getSize();
-  const want = st.mode === 'dash' ? L.point(size.x * .84, size.y * .6) : L.point(size.x * .5, size.y * .64);
+  const want = st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
   const c = map.unproject(map.project(pos, z).subtract(want.subtract(size.divideBy(2))), z);
   map.setView(c, z, {animate: anim, duration: .9, easeLinearity: .5});
 }

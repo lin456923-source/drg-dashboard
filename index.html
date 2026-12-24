@@ -220,7 +220,7 @@ button{font:inherit;color:inherit}
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 const KEY = 'drg-dash-v1';
-const TILE = {night: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', day: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'};
+const TILE = {night: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', day: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'};
 const LIMITS = [0, 40, 50, 60, 70, 80, 100];
 const THEMES = [['auto', '自動'], ['day', '白天'], ['night', '夜間']];
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
@@ -253,7 +253,7 @@ function initMap() {
   if (!window.L) return;
   map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5}).setView([25.0339, 121.5645], 16);
   map.attributionControl.setPrefix(false);
-  tiles = L.tileLayer(TILE.night, {maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap contributors'}).addTo(map);
+  tiles = L.tileLayer(TILE.night, {maxZoom: 19, subdomains: 'mt0 mt1 mt2 mt3'.split(' '), attribution: '© Google Maps'}).addTo(map);
   tiles.on('tileload', () => { tileOk = true; });
   tiles.on('tileerror', () => { tileErr++; });
   track = L.polyline([], {color: '#4aa3ff', weight: 6, opacity: .85, lineCap: 'round', lineJoin: 'round'}).addTo(map);

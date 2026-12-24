@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="DRG 儀表">
 <meta name="theme-color" content="#050608">
 <title>DRG 手機儀表</title>
-<meta name="claude:search" content="A motorcycle dashboard for a phone held sideways, in the style of a Tesla dash app: a glowing round speedometer, a smooth map that turns with the direction of travel, a music player panel, and in-dash navigation with the next turn and arrival time. It reads speed from the phone's GPS, searches nearby places, plans motorcycle routes that avoid freeways, and has four layouts and a demo ride.">
+<meta name="claude:search" content="A motorcycle dashboard for a phone held sideways, in the style of a Tesla dash app: a glowing round speedometer, a smooth map that turns with the direction of travel or tilts into a 2.5D view, a music panel that plays YouTube Music or Spotify playlists with its own controls, and in-dash navigation with the next turn and arrival time. It reads speed from the phone's GPS, searches nearby places, plans motorcycle routes that avoid freeways, and has four layouts and a demo ride.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
@@ -95,12 +95,33 @@ button,input{font:inherit;color:inherit}
 .mirror #music{left:830px}
 .L-side #music,.L-center #music,.L-full #music{opacity:0;visibility:hidden;transform:translateX(-30px)}
 .mirror.L-side #music,.mirror.L-center #music,.mirror.L-full #music{transform:translateX(30px)}
-#mchips{display:flex;gap:6px}
-#mchips button{flex:1;border:0;border-radius:11px;height:38px;background:color-mix(in srgb,var(--t) 10%,transparent);font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
+#msrc{display:flex;gap:4px;padding:3px;border-radius:13px;background:color-mix(in srgb,var(--t) 8%,transparent)}
+#msrc button{flex:1;border:0;border-radius:10px;height:34px;background:none;font-size:15px;font-weight:600;color:var(--s);cursor:pointer}
+#msrc button.on{background:var(--glass);color:var(--t);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+#mchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-height:38px}
+#mchips::-webkit-scrollbar{display:none}
+#mchips button{flex:none;min-width:64px;border:0;border-radius:11px;height:38px;padding:0 12px;background:color-mix(in srgb,var(--t) 10%,transparent);font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
 #mchips button.on{background:var(--blue);color:#fff}
-#player{position:relative;height:352px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--t) 6%,transparent)}
-#player p{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--s);font-size:15px;line-height:1.5}
-#player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#mbody{position:relative;height:300px}
+#spbox,#ytbox,#mempty{position:absolute;inset:0;display:none}
+.src-sp #spbox,.src-yt.has-yt #ytbox,.src-yt:not(.has-yt) #mempty{display:block}
+#spbox{border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--t) 6%,transparent)}
+#spbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytv{position:relative;height:172px;border-radius:14px;overflow:hidden;background:#000}
+#ytv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mnote{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:18px;color:#9a9aa0;font-size:14px;line-height:1.5}
+#yttitle{margin-top:12px;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ytartist{font-size:14px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#ytctl{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+#ytctl button{border:0;background:none;width:56px;height:52px;display:grid;place-items:center;cursor:pointer;border-radius:14px}
+#ytctl button svg{width:28px;height:28px;fill:currentColor}
+#ytctl #yplay{width:64px;height:64px;border-radius:50%;background:var(--t);color:var(--bg)}
+#ytctl #yplay svg{width:30px;height:30px}
+#yshuf svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#yshuf{color:var(--s)}#yshuf.on{color:var(--blue)}
+#mempty{padding:24px 12px;text-align:center;color:var(--s);font-size:15px;line-height:1.6}
+#mempty b{display:block;color:var(--t);font-size:18px;margin-bottom:6px}
+#mempty button{margin-top:14px;border:0;border-radius:12px;height:44px;padding:0 18px;background:var(--blue);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
 #dial{left:408px;top:80px;width:384px;height:384px;border-radius:50%;background:radial-gradient(circle at 50% 42%,var(--disc1),var(--disc2) 78%);box-shadow:0 0 0 2.6px var(--ring),0 0 36px 6px color-mix(in srgb,var(--ring) 45%,transparent),inset 0 0 0 11px rgba(255,255,255,.025);display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:50% 0}
 .day #dial{box-shadow:0 0 0 2.6px var(--ring),0 0 30px 2px color-mix(in srgb,var(--ring) 35%,transparent),0 18px 40px rgba(120,80,95,.18)}
 .L-side #dial{left:44px;top:132px;transform:scale(.72);transform-origin:0 0}
@@ -118,8 +139,22 @@ button,input{font:inherit;color:inherit}
 .L-full #topspd{opacity:1}
 </style>
   <div id="music" class="hud glass">
+    <div id="msrc"><button data-s="yt">YouTube Music</button><button data-s="sp">Spotify</button></div>
     <div id="mchips"></div>
-    <div id="player"><p>音樂播放器載入中…<br>在 Claude 裡面不會出現，用你自己的網址開就有</p></div>
+    <div id="mbody">
+      <div id="spbox"><p class="mnote">Spotify 播放器載入中…<br>在 Claude 裡面不會出現，用你自己的網址開就有</p></div>
+      <div id="ytbox">
+        <div id="ytv"><p class="mnote" id="ytnote">YouTube 播放器載入中…</p><div id="ytp"></div></div>
+        <div id="yttitle">—</div><div id="ytartist">按播放開始</div>
+        <div id="ytctl">
+          <button id="yshuf" aria-label="隨機播放"><svg viewBox="0 0 24 24"><path d="M3 7h3.5c3 0 4.5 10 8 10H21M3 17h3.5c1.3 0 2.3-1.8 3.2-3.8M14.3 9.8c.9-1.6 1.9-2.8 3.2-2.8H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button id="yprev" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM20 5.6v12.8L9.5 12z"/></svg></button>
+          <button id="yplay" aria-label="播放／暫停"><svg viewBox="0 0 24 24" id="yplayi"><path d="M8 5v14l11-7z"/></svg></button>
+          <button id="ynext" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM4 5.6v12.8L14.5 12z"/></svg></button>
+        </div>
+      </div>
+      <div id="mempty"><b>還沒有 YouTube Music 歌單</b>在 YouTube Music 打開歌單 → 分享 → 複製連結，<br>再到設定的「我的歌單」貼上<br><button id="mgo">去加歌單</button></div>
+    </div>
   </div>
   <div id="dial" class="hud">
     <svg id="arc" viewBox="0 0 412 412"><circle cx="206" cy="206" r="198" stroke="var(--track)" stroke-dasharray="933 1244"/><circle id="arcv" cx="206" cy="206" r="198" stroke="var(--ring)" stroke-dasharray="0 1244"/></svg>
@@ -215,6 +250,12 @@ button,input{font:inherit;color:inherit}
 .chips button.on{background:var(--blue);color:#fff}
 .act{display:flex;flex-wrap:wrap;gap:8px}
 #mlinkrow{margin-bottom:18px}
+#mname{width:30%;height:46px;border:0;border-radius:13px;padding:0 14px;font-size:16px;background:color-mix(in srgb,var(--t) 10%,transparent);outline:none}
+#mlist{margin-bottom:10px}
+#mlist div{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--gl);font-size:16px}
+#mlist div span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mlist div small{color:var(--s);font-size:13px}
+#mlist button{border:0;border-radius:10px;height:36px;padding:0 12px;background:color-mix(in srgb,var(--t) 10%,transparent);font-size:14px;cursor:pointer}
 #mlink{flex:1;height:46px;border:0;border-radius:13px;padding:0 14px;font-size:16px;background:color-mix(in srgb,var(--t) 10%,transparent);outline:none}
 #mmsg{font-size:13px;color:var(--s);margin:-12px 0 16px}
 #tips{margin:16px 0 0;padding-left:18px;font-size:13px;color:var(--s);line-height:1.6}
@@ -250,8 +291,9 @@ button,input{font:inherit;color:inherit}
   <h3>白天／夜間</h3>
   <div class="chips" id="ctheme"></div>
   <h3>我的歌單</h3>
-  <p>貼上 Spotify 或 YouTube／YouTube Music 的歌單連結</p>
-  <div class="srow" id="mlinkrow"><input id="mlink" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/… 或 music.youtube.com/playlist?list=…" autocomplete="off"><button id="mapply">套用</button></div>
+  <p>在 YouTube Music 打開歌單 → 分享 → 複製連結，貼到這裡；Spotify 歌單也可以</p>
+  <div id="mlist"></div>
+  <div class="srow" id="mlinkrow"><input id="mname" type="text" placeholder="名稱，例如：騎車" autocomplete="off"><input id="mlink" type="url" inputmode="url" placeholder="貼上歌單連結" autocomplete="off"><button id="mapply">新增</button></div>
   <div id="mmsg"></div>
   <h3>OpenStreetMap 測速點</h3>
   <p>資料不完整，只能參考；測速照相請以神盾為主</p>
@@ -262,6 +304,7 @@ button,input{font:inherit;color:inherit}
     <button id="bclose" class="go">完成</button>
   </div>
   <ul id="tips">
+    <li>YouTube Music 的「已按讚的音樂」是私人清單，播不了；請用公開或「不公開」的歌單。第一次按播放沒反應，就直接點一下影片畫面。</li>
     <li>導航用機車路線，會盡量避開國道和收費路段；出發前還是看一眼路線。</li>
     <li>先開神盾再開這個儀表，神盾會在背景用聲音報測速照相。</li>
     <li>螢幕常亮：開始騎乘時會自動要求；還是會暗掉就到 設定 → 螢幕顯示與亮度 → 自動鎖定 → 永不。</li>
@@ -296,14 +339,21 @@ const PRESETS = [['熱門', 'sp', 'playlist/37i9dQZF1DXcBWIGoYBM5M'], ['搖滾',
 // where the arrow sits on the 1200 x 540 dash, per layout, so the speedometer never covers it
 const ARROW = {dashla: [1010, 330], side: [780, 320], center: [600, 410], full: [600, 360]};
 
-let st = {layout: 'dashla', mirror: false, headingUp: true, theme: 'auto', limit: 0, cam: false, music: {name: '熱門', kind: 'sp', ref: PRESETS[0][2]}, custom: null, trip: {d: 0, t: 0, max: 0}};
+let st = {layout: 'dashla', mirror: false, headingUp: true, theme: 'auto', limit: 0, cam: false, src: 'yt', lists: [], sel: {yt: null, sp: PRESETS[0][2]}, custom: null, trip: {d: 0, t: 0, max: 0}};
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (s.mode === 'full' && !s.layout) s.layout = 'full'; Object.assign(st, s); } catch (e) {}
+if (!['north', 'heading', '3d'].includes(st.view)) st.view = '3d';
+// carry over a playlist saved by the earlier version
+if (st.custom) { if (!st.lists.some(l => l.ref === st.custom.ref)) st.lists.push({name: '我的歌單', kind: st.custom.kind, ref: st.custom.ref}); st.custom = null; }
+if (st.music) { if (st.music.kind === 'sp') st.sel.sp = st.music.ref; delete st.music; }
+if (!st.sel.yt) st.sel.yt = (st.lists.find(l => l.kind === 'yt') || {}).ref || null;
+const VIEWS = [['heading', '行駛方向朝上'], ['3d', '2.5D 立體'], ['north', '北方朝上']];
+const headingUp = () => st.view !== 'north';
 if (!ARROW[st.layout]) st.layout = 'dashla';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 
 let map = null, styleOk = false, styleErr = 0, fallback = false, night = true;
 let fix = null, prev = null, pos = null, lastFix = 0, target = 0, shown = 0, heading = 0, alt = null, acc = null;
-let disp = null, dispHead = 0, dispZoom = 16, follow = true, freeAt = 0;
+let disp = null, dispHead = 0, dispZoom = 16, dispPitch = 0, dispBear = 0, follow = true, freeAt = 0;
 let watchId = null, demoTimer = null, started = false, wake = null, wxAt = 0, roadAt = 0, roadPos = null;
 let hx = 0, hy = 0, hs = 1, trackPts = [], trackAt = 0;
 let nav = null, destMarker = null, cams = [], camAt = 0;
@@ -323,11 +373,16 @@ function applyLayout() {
   root.classList.remove('L-dashla', 'L-side', 'L-center', 'L-full');
   root.classList.add('L-' + st.layout);
   root.classList.toggle('mirror', st.mirror);
-  root.classList.toggle('north', !st.headingUp);
-  $('bhead').classList.toggle('on', st.headingUp);
+  root.classList.toggle('north', st.view === 'north');
+  $('bhead').classList.toggle('on', st.view !== 'north');
+  $('bhead').innerHTML = st.view === '3d' ? '<svg viewBox="0 0 24 24"><path d="M3.5 18.5 9 6.5h6l5.5 12z"/><path d="M12 9.5 14.6 16 12 14.6 9.4 16z" fill="currentColor"/></svg>'
+    : st.view === 'heading' ? '<svg viewBox="0 0 24 24"><path d="M12 3 18.5 20 12 16.2 5.5 20z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 15.5v-7l5 7v-7"/></svg>';
+  extrusions();
 }
 function arrowPx() {
   let [x, y] = ARROW[st.layout];
+  if (st.view === '3d') y += st.layout === 'center' ? 30 : 48;
   if (st.mirror && (st.layout === 'dashla' || st.layout === 'side')) x = 1200 - x;
   return [hx + x * hs, hy + y * hs];
 }
@@ -362,12 +417,21 @@ function onStyle() {
     const tf = JSON.stringify(l.layout['text-field']);
     if (tf.includes('name') && !tf.includes('ref')) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name'], ['get', 'name_en']]);
   });
+  if (!layers.some(l => l.type === 'fill-extrusion')) {
+    const bl = layers.find(l => l['source-layer'] === 'building');
+    if (bl) map.addLayer({id: 'bld3d', type: 'fill-extrusion', source: bl.source, 'source-layer': 'building', minzoom: 14.5, paint: {'fill-extrusion-color': night ? '#262b35' : '#dcd8d0', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .85}}, firstSym);
+  }
   map.addSource('track', {type: 'geojson', data: emptyLine});
   map.addSource('route', {type: 'geojson', data: emptyLine});
   map.addLayer({id: 'track', type: 'line', source: 'track', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#4aa3ff', 'line-width': 4, 'line-opacity': .45}}, firstSym);
   map.addLayer({id: 'route-case', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': night ? '#06204d' : '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 15, 18, 22]}}, firstSym);
   map.addLayer({id: 'route', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#3d8bff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 5, 16, 10, 18, 15]}}, firstSym);
-  drawTrack(true); if (nav) drawRoute();
+  drawTrack(true); if (nav) drawRoute(); extrusions();
+}
+// buildings stand up only in the 2.5D view; flat views skip them to save the battery
+function extrusions() {
+  if (!map || !styleOk) return;
+  map.getStyle().layers.filter(l => l.type === 'fill-extrusion').forEach(l => map.setLayoutProperty(l.id, 'visibility', st.view === '3d' ? 'visible' : 'none'));
 }
 function setTheme() {
   const h = new Date().getHours();
@@ -381,10 +445,11 @@ function drawTrack(force) {
   trackAt = Date.now();
   const s = map.getSource('track'); if (s) s.setData({type: 'Feature', geometry: {type: 'LineString', coordinates: trackPts.map(p => [p[1], p[0]])}, properties: {}});
 }
-$('recenter').onclick = () => { follow = true; root.classList.remove('free'); };
+function resume() { follow = true; root.classList.remove('free'); if (map) { dispPitch = map.getPitch(); dispZoom = map.getZoom(); dispBear = map.getBearing(); } }
+$('recenter').onclick = resume;
 
 /* ---------- top-bar buttons and settings ---------- */
-$('bhead').onclick = () => { st.headingUp = !st.headingUp; applyLayout(); renderSheet(); save(); };
+$('bhead').onclick = () => { const i = VIEWS.findIndex(v => v[0] === st.view); st.view = VIEWS[(i + 1) % VIEWS.length][0]; applyLayout(); renderSheet(); save(); };
 $('blayout').onclick = () => { const i = LAYOUTS.findIndex(l => l[0] === st.layout); st.layout = LAYOUTS[(i + 1) % LAYOUTS.length][0]; applyLayout(); renderSheet(); save(); };
 $('btheme').onclick = () => { st.theme = root.classList.contains('day') ? 'night' : 'day'; setTheme(); renderSheet(); save(); };
 $('bset').onclick = () => { closeAll(); renderSheet(); $('sheet').classList.add('on'); };
@@ -395,23 +460,23 @@ function renderSheet() {
   $('climit').innerHTML = chips(LIMITS.map(v => [v, v ? v + ' km/h' : '關閉']), st.limit);
   $('clayout').innerHTML = chips(LAYOUTS, st.layout);
   $('cmirror').innerHTML = chips([[0, '地圖在右'], [1, '地圖在左']], st.mirror ? 1 : 0);
-  $('chead').innerHTML = chips([[1, '行駛方向朝上'], [0, '北方朝上']], st.headingUp ? 1 : 0);
+  $('chead').innerHTML = chips(VIEWS, st.view);
   $('ctheme').innerHTML = chips(THEMES, st.theme);
   $('ccam').innerHTML = chips([[0, '關閉'], [1, '開啟']], st.cam ? 1 : 0);
   $('bdemo').textContent = demoTimer ? '停止示範' : '示範騎乘';
-  if (st.custom && !$('mlink').value) $('mlink').value = st.custom.url;
+  renderLists();
 }
 const pick = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); applyLayout(); renderSheet(); save(); }; };
 pick('climit', v => { st.limit = +v; $('sign').textContent = st.limit; });
 pick('clayout', v => { st.layout = v; });
 pick('cmirror', v => { st.mirror = v === '1'; });
-pick('chead', v => { st.headingUp = v === '1'; });
+pick('chead', v => { st.view = v; });
 pick('ctheme', v => { st.theme = v; setTheme(); });
 pick('ccam', v => { st.cam = v === '1'; cams = []; camAt = 0; });
 $('breset').onclick = () => { st.trip = {d: 0, t: 0, max: 0}; trackPts = []; drawTrack(true); drawTrip(); save(); };
 $('bdemo').onclick = () => { demoTimer ? stopDemo() : startDemo(); renderSheet(); };
 
-/* ---------- music: Spotify or YouTube Music played inside the dash ---------- */
+/* ---------- music: YouTube Music playlists with our own controls, or Spotify, played inside the dash ---------- */
 function parseMusic(u) {
   u = (u || '').trim();
   let m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);
@@ -422,35 +487,87 @@ function parseMusic(u) {
   if (m) return {kind: 'yt', ref: 'v:' + m[1]};
   return null;
 }
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function renderMusic() {
-  const list = PRESETS.map(p => p[0]).concat(st.custom ? ['我的歌單'] : []);
-  $('mchips').innerHTML = list.map(n => `<button data-n="${n}" class="${n === st.music.name ? 'on' : ''}">${n}</button>`).join('');
-  const m = st.music;
-  let src = '';
-  if (m.kind === 'sp') src = `https://open.spotify.com/embed/${m.ref}?utm_source=generator&theme=0`;
-  else if (m.ref.startsWith('list:')) src = `https://www.youtube-nocookie.com/embed/videoseries?list=${m.ref.slice(5)}&playsinline=1`;
-  else src = `https://www.youtube-nocookie.com/embed/${m.ref.slice(2)}?playsinline=1`;
-  const f = $('player').querySelector('iframe');
-  if (f && f.src === src) return;
-  if (f) f.remove();
-  const el = document.createElement('iframe');
-  el.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  el.src = src;
-  $('player').appendChild(el);
+  const m = $('music'), ytLists = st.lists.filter(l => l.kind === 'yt');
+  m.classList.toggle('src-yt', st.src === 'yt'); m.classList.toggle('src-sp', st.src === 'sp'); m.classList.toggle('has-yt', ytLists.length > 0);
+  $('msrc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === st.src));
+  const items = st.src === 'yt' ? ytLists.map(l => [l.ref, l.name]) : PRESETS.map(p => [p[2], p[0]]).concat(st.lists.filter(l => l.kind === 'sp').map(l => [l.ref, l.name]));
+  $('mchips').innerHTML = items.map(([r, n]) => `<button data-r="${esc(r)}" class="${r === st.sel[st.src] ? 'on' : ''}">${esc(n)}</button>`).join('');
+  if (st.src === 'sp') {
+    if (yt && yt.pauseVideo) yt.pauseVideo();
+    const src = `https://open.spotify.com/embed/${st.sel.sp}?utm_source=generator&theme=0`, f = $('spbox').querySelector('iframe');
+    if (f && f.src === src) return;
+    if (f) f.remove();
+    const el = document.createElement('iframe');
+    el.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+    el.src = src; $('spbox').appendChild(el);
+  } else {
+    const f = $('spbox').querySelector('iframe'); if (f) f.remove();   // stop Spotify when switching away
+    if (st.sel.yt) cueYT(st.sel.yt);
+  }
 }
-$('mchips').onclick = e => {
+let yt = null, ytOn = false, ytRef = null, ytLoad = null, ytShuf = false;
+function loadYT() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  if (!ytLoad) ytLoad = new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = res;
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = rej; document.head.appendChild(sc);
+    setTimeout(() => rej(new Error('timeout')), 15000);
+  });
+  return ytLoad;
+}
+async function cueYT(ref, play) {
+  try { await loadYT(); } catch (e) { $('ytnote').innerHTML = 'YouTube 播放器載入不了<br>在 Claude 裡面會被擋，用你自己的網址開就有'; return; }
+  const list = ref.startsWith('list:'), id = ref.slice(list ? 5 : 2);
+  if (!yt) {
+    ytRef = ref;
+    yt = new YT.Player('ytp', {width: '100%', height: '100%', videoId: list ? undefined : id,
+      playerVars: Object.assign({playsinline: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3}, list ? {listType: 'playlist', list: id} : {}),
+      events: {onReady: () => { $('ytnote').style.display = 'none'; ytInfo(); if (play) yt.playVideo(); }, onStateChange: ytInfo}});
+    return;
+  }
+  if (ref === ytRef && !play) return;
+  ytRef = ref;
+  const go = play || ytOn;
+  if (list) go ? yt.loadPlaylist({listType: 'playlist', list: id}) : yt.cuePlaylist({listType: 'playlist', list: id});
+  else go ? yt.loadVideoById(id) : yt.cueVideoById(id);
+  setTimeout(() => { try { yt.setShuffle(ytShuf); } catch (e) {} }, 1500);
+}
+function ytInfo() {
+  if (!yt || !yt.getPlayerState) return;
+  ytOn = yt.getPlayerState() === 1;
+  $('yplayi').innerHTML = ytOn ? '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+  const d = yt.getVideoData ? yt.getVideoData() : {};
+  $('yttitle').textContent = (d && d.title) || '—';
+  $('ytartist').textContent = (d && d.author ? d.author.replace(/ - Topic$/, '') : '') || (ytOn ? '' : '按播放開始');
+}
+$('yplay').onclick = () => { if (!yt || !yt.playVideo) { if (st.sel.yt) cueYT(st.sel.yt, true); return; } ytOn ? yt.pauseVideo() : yt.playVideo(); };
+$('ynext').onclick = () => { if (yt && yt.nextVideo) yt.nextVideo(); };
+$('yprev').onclick = () => { if (yt && yt.previousVideo) yt.previousVideo(); };
+$('yshuf').onclick = () => { ytShuf = !ytShuf; $('yshuf').classList.toggle('on', ytShuf); try { yt.setShuffle(ytShuf); if (ytShuf) yt.nextVideo(); } catch (e) {} };
+$('msrc').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.src = b.dataset.s; renderMusic(); save(); };
+$('mchips').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.sel[st.src] = b.dataset.r; renderMusic(); save(); };
+$('mgo').onclick = () => { closeAll(); renderSheet(); $('sheet').classList.add('on'); setTimeout(() => $('mlist').scrollIntoView({block: 'center'}), 50); };
+function renderLists() {
+  $('mlist').innerHTML = st.lists.map((l, i) => `<div><span>${esc(l.name)}</span><small>${l.kind === 'yt' ? 'YouTube Music' : 'Spotify'}</small><button data-i="${i}">刪除</button></div>`).join('');
+}
+$('mlist').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  const n = b.dataset.n, p = PRESETS.find(x => x[0] === n);
-  st.music = p ? {name: n, kind: p[1], ref: p[2]} : {name: '我的歌單', kind: st.custom.kind, ref: st.custom.ref};
-  renderMusic(); save();
+  const [gone] = st.lists.splice(+b.dataset.i, 1);
+  if (gone && st.sel[gone.kind] === gone.ref) st.sel[gone.kind] = gone.kind === 'yt' ? ((st.lists.find(l => l.kind === 'yt') || {}).ref || null) : PRESETS[0][2];
+  renderLists(); renderMusic(); save();
 };
 $('mapply').onclick = () => {
   const r = parseMusic($('mlink').value);
-  if (!r) { $('mmsg').textContent = '看不懂這個連結，請貼 Spotify 或 YouTube 的歌單網址'; return; }
-  st.custom = {...r, url: $('mlink').value.trim()};
-  st.music = {name: '我的歌單', kind: r.kind, ref: r.ref};
-  $('mmsg').textContent = '已換成你的歌單';
-  renderMusic(); save();
+  if (!r) { $('mmsg').textContent = '看不懂這個連結，請貼 YouTube Music 或 Spotify 歌單的分享連結'; return; }
+  if (st.lists.some(l => l.ref === r.ref)) { $('mmsg').textContent = '這個歌單已經加過了'; return; }
+  const name = $('mname').value.trim() || `歌單 ${st.lists.filter(l => l.kind === r.kind).length + 1}`;
+  st.lists.push({name, kind: r.kind, ref: r.ref});
+  st.src = r.kind; st.sel[r.kind] = r.ref;
+  $('mlink').value = ''; $('mname').value = '';
+  $('mmsg').textContent = `已加入「${name}」，在音樂面板就能選`;
+  renderLists(); renderMusic(); save();
 };
 
 /* ---------- GPS ---------- */
@@ -486,7 +603,7 @@ function onPos(p) {
   root.classList.add('hasfix');
   const last = trackPts[trackPts.length - 1];
   if (!last || dist(last, here) > 5) { trackPts.push(here); if (trackPts.length > 6000) trackPts = trackPts.slice(-5000); drawTrack(); }
-  if (!follow && Date.now() - freeAt > 15000) { follow = true; root.classList.remove('free'); }
+  if (!follow && Date.now() - freeAt > 15000) resume();
   if (nav) updateNav();
   if (st.cam) cameras();
   drawTrip(); drawGps(); lockSearch();
@@ -629,7 +746,7 @@ function setDest(ll, name) {
   $('rinfo').textContent = pos ? '機車路線規劃中…' : '開始騎乘、拿到位置後才能算路線';
   $('rlinks').innerHTML = `也可以用 <a href="https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=two-wheeler" target="_blank" rel="noopener">Google Maps</a> 開`;
   $('rcard').classList.add('on');
-  if (map) { follow = false; freeAt = Date.now() + 60000; root.classList.add('free'); map.easeTo({center: [ll[1], ll[0]], zoom: 15, bearing: 0, padding: fitPad(), duration: 800}); }
+  if (map) { follow = false; freeAt = Date.now() + 60000; root.classList.add('free'); map.easeTo({center: [ll[1], ll[0]], zoom: 15, bearing: 0, pitch: 0, padding: fitPad(), duration: 800}); }
   if (pos) routeTo(pos);
 }
 async function routeTo(from) {
@@ -651,7 +768,7 @@ async function routeTo(from) {
     $('rinfo').textContent = `${fmtDist(nav.total)} · 約 ${fmtMin(nav.time)} · 機車路線，盡量避開國道和收費路段`;
     if (!nav.active && map) {
       const b = nav.shape.reduce((bb, p) => bb.extend([p[1], p[0]]), new maplibregl.LngLatBounds([nav.shape[0][1], nav.shape[0][0]], [nav.shape[0][1], nav.shape[0][0]]));
-      map.fitBounds(b, {padding: fitPad(), bearing: 0, duration: 800});
+      map.setPitch(0); map.fitBounds(b, {padding: fitPad(), bearing: 0, duration: 800});
     }
     if (nav.active) updateNav();
   } catch (e) { if (nav) $('rinfo').textContent = '路線規劃失敗，檢查網路再試（在 Claude 裡面開會被擋）'; }
@@ -697,7 +814,7 @@ $('rgo').onclick = () => {
   if (!nav) return;
   if (!nav.shape.length) { if (pos) routeTo(pos); return; }
   nav.active = true; $('rcard').classList.remove('on'); root.classList.add('nav');
-  follow = true; root.classList.remove('free'); updateNav();
+  resume(); updateNav();
 };
 function nearest(p) {
   const s = nav.shape, n = s.length; if (n < 2) return null;
@@ -813,17 +930,19 @@ function frame(now) {
     const pred = [fix.ll[0] + m * Math.cos(hr) / 110540, fix.ll[1] + m * Math.sin(hr) / (111320 * Math.cos(rad(fix.ll[0])))];
     disp[0] += (pred[0] - disp[0]) * .2; disp[1] += (pred[1] - disp[1]) * .2;
     dispHead = (dispHead + (((heading - dispHead + 540) % 360) - 180) * .08 + 360) % 360;
-    dispZoom += (zoomFor(target) - dispZoom) * .04;
+    dispZoom += (zoomFor(target) + (st.view === '3d' ? .6 : 0) - dispZoom) * .04;
+    dispPitch += ((st.view === '3d' ? 52 : 0) - dispPitch) * .06;
+    const wantBear = headingUp() ? dispHead : 0;
+    dispBear = (dispBear + (((wantBear - dispBear + 540) % 360) - 180) * .1 + 360) % 360;
     if (map) {
       if (follow) {
         const [ax, ay] = arrowPx(), W = innerWidth, H = innerHeight;
         const pad = {left: Math.max(0, 2 * ax - W), right: Math.max(0, W - 2 * ax), top: Math.max(0, 2 * ay - H), bottom: Math.max(0, H - 2 * ay)};
-        const b = st.headingUp ? dispHead : 0;
-        const key = disp[0].toFixed(7) + disp[1].toFixed(7) + b.toFixed(1) + dispZoom.toFixed(3) + ax.toFixed(0) + ay.toFixed(0);
-        if (key !== lastCam) { lastCam = key; map.jumpTo({center: [disp[1], disp[0]], zoom: dispZoom, bearing: b, padding: pad}); }
+        const key = disp[0].toFixed(7) + disp[1].toFixed(7) + dispBear.toFixed(1) + dispZoom.toFixed(3) + dispPitch.toFixed(1) + ax.toFixed(0) + ay.toFixed(0);
+        if (key !== lastCam) { lastCam = key; map.jumpTo({center: [disp[1], disp[0]], zoom: dispZoom, bearing: dispBear, pitch: dispPitch, padding: pad}); }
       }
       const p = map.project([disp[1], disp[0]]);
-      $('me').style.transform = `translate(${p.x - 33}px,${p.y - 33}px) rotate(${dispHead - map.getBearing()}deg)`;
+      $('me').style.transform = `translate(${p.x - 33}px,${p.y - 33}px) perspective(260px) rotateX(${(map.getPitch() * .85).toFixed(1)}deg) rotate(${dispHead - map.getBearing()}deg)`;
       $('compn').style.transform = `rotate(${-map.getBearing()}deg)`;
     }
   }

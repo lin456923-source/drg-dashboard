@@ -58,6 +58,13 @@ button{font:inherit;color:inherit}
 #routeinfo .a{background:#fff;color:#111}
 #routeinfo .x{background:#333;color:#fff}
 </style>
+
+<style>
+#bheading{position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 64px);z-index:1200;border:0;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;background:rgba(17,17,17,.9);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+#search{top:calc(env(safe-area-inset-top) + 64px)}
+.portrait #search{top:calc(env(safe-area-inset-top) + 10px)}
+</style>
+<button id="bheading">🧭 行駛方向朝上</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
   <div id="results"></div>
@@ -85,6 +92,19 @@ button{font:inherit;color:inherit}
 #gps small,#btrip small{color:var(--s);font-weight:400;font-size:13px}
 #road{position:absolute;left:50%;transform:translateX(-50%);font-weight:500;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
 #btrip{margin-left:auto;display:flex;align-items:baseline;gap:8px;font-weight:600;margin-right:110px}
+</style>
+
+<style>
+.portrait #fade{background:linear-gradient(180deg,var(--bg) 0 34%,color-mix(in srgb,var(--bg) 72%,transparent) 58%,transparent 100%);width:100vw}
+.portrait #top{left:24px;right:24px;top:86px}
+.portrait #dial{left:118px;top:150px}
+.portrait #tripp{left:60px;top:600px;width:500px}
+.portrait .stats{grid-template-columns:repeat(4,1fr)}
+.portrait #hcard,.portrait #alert{left:60px;top:880px;width:500px}
+.portrait #bot{left:24px;right:24px;bottom:16px}
+.portrait #btrip{margin-right:0}
+.portrait #road{display:none}
+.portrait #topspd{left:310px;top:120px}
 </style>
 <div id="hud">
   <div id="top">
@@ -238,6 +258,7 @@ button{font:inherit;color:inherit}
 <div id="rot" class="glass">把手機轉成橫的，畫面會更大</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -254,6 +275,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 
 let map = null, tiles = null, me = null, track = null, tileOk = false, tileErr = 0;
 let pos = null, prev = null, lastFix = 0, target = 0, shown = 0, heading = 0, alt = null, acc = null;
+let headingUp = true;
 let follow = true, freeAt = 0, watchId = null, demoTimer = null, started = false, wake = null;
 let wxAt = 0, roadAt = 0, roadPos = null;
 
@@ -262,9 +284,17 @@ function layout() {
   const p = getComputedStyle($('probe'));
   const L = parseFloat(p.paddingLeft) || 0, R = parseFloat(p.paddingRight) || 0, T = parseFloat(p.paddingTop) || 0, B = parseFloat(p.paddingBottom) || 0;
   const w = innerWidth - L - R, h = innerHeight - T - B;
-  const s = Math.min(w / 1200, h / 540);
-  $('hud').style.transform = `translate(${L + (w - 1200 * s) / 2}px,${T + (h - 540 * s) / 2}px) scale(${s})`;
-  root.classList.toggle('portrait', innerHeight > innerWidth);
+  const portrait = innerHeight > innerWidth;
+  root.classList.toggle('portrait', portrait);
+  if (portrait) {
+    const s = Math.min(w / 620, h / 1240);
+    $('hud').style.width = '620px'; $('hud').style.height = '1240px';
+    $('hud').style.transform = `translate(${L + (w - 620 * s) / 2}px,${T + (h - 1240 * s) / 2}px) scale(${s})`;
+  } else {
+    const s = Math.min(w / 1200, h / 540);
+    $('hud').style.width = '1200px'; $('hud').style.height = '540px';
+    $('hud').style.transform = `translate(${L + (w - 1200 * s) / 2}px,${T + (h - 540 * s) / 2}px) scale(${s})`;
+  }
   if (map) map.invalidateSize();
 }
 addEventListener('resize', layout);
@@ -274,7 +304,7 @@ addEventListener('orientationchange', () => setTimeout(layout, 300));
 const arrow = '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="rgba(10,132,255,.22)"/><path d="M23 6 33 34 23 28 13 34z" fill="#0a84ff" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>';
 function initMap() {
   if (!window.L) return;
-  map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5}).setView([25.0339, 121.5645], 16);
+  map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5, rotate: true, bearing: 0, rotateControl: false, touchRotate: false}).setView([25.0339, 121.5645], 16);
   map.attributionControl.setPrefix(false);
   tiles = L.tileLayer(TILE.night, {maxZoom: 19, subdomains: 'mt0 mt1 mt2 mt3'.split(' '), attribution: '© Google Maps'}).addTo(map);
   tiles.on('tileload', () => { tileOk = true; });
@@ -349,7 +379,8 @@ function onPos(p) {
   target = v; pos = here; prev = {ll: here, t}; lastFix = Date.now();
   if (me) {
     me.setLatLng(here);
-    const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${heading}deg)`;
+    const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${headingUp ? 0 : heading}deg)`;
+    if (map && map.setBearing) map.setBearing(headingUp ? heading : 0);
     const pts = track.getLatLngs(), last = pts[pts.length - 1];
     if (!last || dist([last.lat, last.lng], here) > 5) { track.addLatLng(here); if (pts.length > 6000) track.setLatLngs(pts.slice(-5000)); }
   }
@@ -529,6 +560,8 @@ async function doSearch(){
   }catch(e){box.innerHTML='<button>搜尋失敗，檢查網路再試</button>';}
 }
 function initSearch(){
+  const hb=$('bheading');
+  hb.onclick=()=>{headingUp=!headingUp;hb.textContent=headingUp?'🧭 行駛方向朝上':'🧭 北方朝上';if(map&&map.setBearing)map.setBearing(headingUp?heading:0);};
   $('qbtn').onclick=doSearch;
   $('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
   if(map)map.on('contextmenu',e=>setDest(e.latlng.lat,e.latlng.lng,'地圖上選的位置'));

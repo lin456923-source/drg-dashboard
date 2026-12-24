@@ -140,6 +140,15 @@ button{font:inherit;color:inherit}
 .dashla #lockedarrow{left:80%}
 .dashla #fade{width:62vw}
 </style>
+
+<style>
+#icons{display:none!important}
+#bsearch,#bheading,#blayout,#bmusic{right:calc(env(safe-area-inset-right) + 12px);width:50px;height:50px;background:rgba(17,17,17,.88);color:#fff;font-size:21px}
+#bsearch{top:calc(env(safe-area-inset-top) + 58px)}
+#bheading{top:calc(env(safe-area-inset-top) + 116px)}
+#blayout{top:calc(env(safe-area-inset-top) + 174px)}
+#bmusic{top:calc(env(safe-area-inset-top) + 232px)}
+</style>
 <button id="bsearch" aria-label="搜尋目的地">🔍</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
@@ -583,7 +592,6 @@ async function setDest(lat,lon,name){
   dest={lat,lon,name};
   if(destMarker)destMarker.remove();
   destMarker=L.marker([lat,lon]).addTo(map).bindPopup(name).openPopup();
-  follow=false; root.classList.add('free');
   const info=$('routeinfo'); info.style.display='block';
   info.innerHTML='<b>'+name+'</b><div class="sub">路線規劃中…</div>';
   let distTxt='',timeTxt='';
@@ -604,9 +612,10 @@ async function setDest(lat,lon,name){
   const g='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'&travelmode=driving';
   const a='https://maps.apple.com/?daddr='+lat+','+lon+'&dirflg=d';
   info.innerHTML='<b>'+name+'</b><div class="sub">'+(distTxt?('距離 '+distTxt+' · 約 '+timeTxt):'允許定位後可算距離')+'</div>'
-    +'<div class="btns"><a class="g" href="'+g+'" target="_blank" rel="noopener">Google Maps 導航</a>'
-    +'<a class="a" href="'+a+'" target="_blank" rel="noopener">Apple 地圖導航</a>'
-    +'<button class="x" id="clearroute">清除</button></div>';
+    +'<div class="btns"><button class="g" id="startnav">▶ 開始導航</button>'
+    +'<button class="x" id="clearroute">清除</button></div>'
+    +'<div class="sub" style="margin-top:8px">也可以用 <a href="'+g+'" target="_blank" rel="noopener" style="color:#8ab4ff">Google Maps</a> 或 <a href="'+a+'" target="_blank" rel="noopener" style="color:#8ab4ff">Apple 地圖</a> 開</div>';
+  $('startnav').onclick=()=>{follow=true;root.classList.remove('free');info.style.display='none';showNextTurn();};
   $('clearroute').onclick=()=>{if(destMarker)destMarker.remove();if(routeLine)routeLine.remove();dest=null;routeSteps=[];$('nextturn').style.display='none';$('dashbar').style.display='none';info.style.display='none';};
 }
 async function doSearch(){
@@ -615,14 +624,16 @@ async function doSearch(){
   box.innerHTML='<button>搜尋中…</button>';
   try{
     let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q);
-    if(pos)url+='&viewbox='+(pos[1]-0.5)+','+(pos[0]+0.5)+','+(pos[1]+0.5)+','+(pos[0]-0.5);
-    const r=await fetch(url); const j=await r.json();
+    if(pos)url+='&viewbox='+(pos[1]-0.25)+','+(pos[0]+0.25)+','+(pos[1]+0.25)+','+(pos[0]-0.25)+'&bounded=1';
+    const r=await fetch(url); let j=await r.json();
+    if(!j.length&&pos){const r2=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q));j=await r2.json();}
     if(!j.length){box.innerHTML='<button>找不到，換個關鍵字試試</button>';return;}
+    if(pos)j.sort((a,b)=>dist(pos,[+a.lat,+a.lon])-dist(pos,[+b.lat,+b.lon]));
     box.innerHTML='';
     j.forEach(it=>{
       const b=document.createElement('button');
       const nm=it.name||it.display_name.split(',')[0];
-      b.innerHTML='📍 '+nm+'<small>'+it.display_name+'</small>';
+      b.innerHTML='📍 '+nm+(pos?' · '+fmtDist(dist(pos,[+it.lat,+it.lon])):'')+'<small>'+it.display_name+'</small>';
       b.onclick=()=>{box.style.display='none';$('search').classList.remove('open');$('q').blur();setDest(parseFloat(it.lat),parseFloat(it.lon),nm);};
       box.appendChild(b);
     });

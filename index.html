@@ -93,6 +93,14 @@ button{font:inherit;color:inherit}
   <span class="chip" id="phonebatt">🔋 --%</span>
   <a class="chip" href="https://open.spotify.com" target="_blank" rel="noopener">🎵 音樂</a>
 </div>
+
+<style>
+.side #dial{left:30px;top:120px;transform:scale(.6);transform-origin:top left}
+.side #tripp{opacity:0}
+.side #fade{width:40vw}
+#blayout{position:fixed;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 192px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;background:rgba(255,255,255,.96);box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+</style>
+<button id="blayout" aria-label="切換版面">▦</button>
 <button id="bsearch" aria-label="搜尋目的地">🔍</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
@@ -330,7 +338,7 @@ const zoomFor = v => v < 25 ? 17 : v < 55 ? 16 : v < 90 ? 15 : 14.5;
 function recenter(anim) {
   if (!map || !pos) return;
   const z = zoomFor(target), size = map.getSize();
-  const want = st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
+  const want = layoutMode === 'side' ? L.point(size.x * .62, size.y * .58) : st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
   const c = map.unproject(map.project(pos, z).subtract(want.subtract(size.divideBy(2))), z);
   map.setView(c, z, {animate: anim, duration: .9, easeLinearity: .5});
 }
@@ -620,6 +628,20 @@ if(navigator.getBattery)navigator.getBattery().then(b=>{
   upd();b.addEventListener('levelchange',upd);
 });
 setInterval(()=>{showNextTurn();checkCameras();camWarn();},4000);
+
+
+/* ---------- layout switch: speed center / side / full map ---------- */
+let layoutMode='center';
+function applyLayout(){
+  root.classList.toggle('side',layoutMode==='side');
+  root.classList.toggle('full',layoutMode==='full');
+  st.mode=layoutMode==='full'?'full':'dash';
+  setTimeout(()=>recenter(true),80);
+}
+$('blayout').onclick=()=>{
+  layoutMode=layoutMode==='center'?'side':layoutMode==='side'?'full':'center';
+  applyLayout();
+};
 
 /* ---------- start ---------- */
 function boot(saved) {

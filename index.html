@@ -24,7 +24,7 @@ button{font:inherit;color:inherit}
 <body>
 
 <style>
-#map{position:fixed;inset:0;background:var(--bg);z-index:0}
+#map{position:fixed;inset:-40%;background:var(--bg);z-index:0;transition:transform .6s ease}
 .leaflet-marker-pane{z-index:900!important}
 .leaflet-container{background:var(--bg);font-family:inherit}
 :root:not(.day) .leaflet-tile{filter:invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9)}
@@ -75,6 +75,24 @@ button{font:inherit;color:inherit}
 #bheading{position:fixed;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 128px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;font-size:23px;background:rgba(17,17,17,.9);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
 </style>
 <button id="bheading" aria-label="切換地圖方向">🧭</button>
+
+<style>
+#nextturn{position:fixed;left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 64px);z-index:1200;background:rgba(17,17,17,.92);color:#fff;border-radius:18px;padding:12px 18px;display:none;max-width:46vw;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#nextturn .arrow{font-size:34px;line-height:1}
+#nextturn b{font-size:19px}
+#nextturn .sub{color:#bbb;font-size:14px}
+#dashbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 40px);z-index:1100;display:none;gap:8px}
+#dashbar .chip{background:rgba(17,17,17,.88);color:#fff;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#dashbar a.chip{text-decoration:none}
+#camalert{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:1300;background:#c62828;color:#fff;border-radius:999px;padding:10px 20px;font-size:17px;font-weight:800;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style>
+<div id="nextturn"></div>
+<div id="camalert"></div>
+<div id="dashbar">
+  <span class="chip" id="eta"></span>
+  <span class="chip" id="phonebatt">🔋 --%</span>
+  <a class="chip" href="https://open.spotify.com" target="_blank" rel="noopener">🎵 音樂</a>
+</div>
 <button id="bsearch" aria-label="搜尋目的地">🔍</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
@@ -257,7 +275,6 @@ button{font:inherit;color:inherit}
 <div id="rot" class="glass">把手機轉成橫的，畫面會更大</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -296,7 +313,7 @@ addEventListener('orientationchange', () => setTimeout(layout, 300));
 const arrow = '<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="34" fill="rgba(10,132,255,.25)" stroke="#fff" stroke-width="3"/><path d="M38 10 54 58 38 47 22 58z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>';
 function initMap() {
   if (!window.L) return;
-  map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5, rotate: true, bearing: 0, rotateControl: false, touchRotate: false}).setView([25.0339, 121.5645], 16);
+  map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5}).setView([25.0339, 121.5645], 16);
   map.attributionControl.setPrefix(false);
   tiles = L.tileLayer(TILE.night, {maxZoom: 19, subdomains: 'mt0 mt1 mt2 mt3'.split(' '), attribution: '© Google Maps'}).addTo(map);
   tiles.on('tileload', () => { tileOk = true; });
@@ -371,8 +388,8 @@ function onPos(p) {
   target = v; pos = here; prev = {ll: here, t}; lastFix = Date.now();
   if (me) {
     me.setLatLng(here);
-    const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${headingUp ? 0 : heading}deg)`;
-    if (map && map.setBearing) map.setBearing(headingUp ? heading : 0);
+    const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${headingUp ? heading : heading}deg)`;
+    $('map').style.transform = headingUp ? `rotate(${-heading}deg)` : 'rotate(0deg)';
     const pts = track.getLatLngs(), last = pts[pts.length - 1];
     if (!last || dist([last.lat, last.lng], here) > 5) { track.addLatLng(here); if (pts.length > 6000) track.setLatLngs(pts.slice(-5000)); }
   }
@@ -512,14 +529,14 @@ async function setDest(lat,lon,name){
   let distTxt='',timeTxt='';
   if(pos){
     try{
-      const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+pos[1]+','+pos[0]+';'+lon+','+lat+'?overview=full&geometries=geojson');
+      const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+pos[1]+','+pos[0]+';'+lon+','+lat+'?overview=full&geometries=geojson&steps=true');
       const j=await r.json();
       if(j.routes&&j.routes[0]){
         const rt=j.routes[0];
         if(routeLine)routeLine.remove();
         routeLine=L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a73e8',weight:7,opacity:.9}).addTo(map);
         map.fitBounds(routeLine.getBounds(),{padding:[60,60]});
-        distTxt=fmtDist(rt.distance); timeTxt=fmtTime(rt.duration);
+        distTxt=fmtDist(rt.distance); timeTxt=fmtTime(rt.duration); routeSteps=(rt.legs&&rt.legs[0]&&rt.legs[0].steps)||[]; routeTotal=rt.distance; showNextTurn();
       }
     }catch(e){}
   }
@@ -530,7 +547,7 @@ async function setDest(lat,lon,name){
     +'<div class="btns"><a class="g" href="'+g+'" target="_blank" rel="noopener">Google Maps 導航</a>'
     +'<a class="a" href="'+a+'" target="_blank" rel="noopener">Apple 地圖導航</a>'
     +'<button class="x" id="clearroute">清除</button></div>';
-  $('clearroute').onclick=()=>{if(destMarker)destMarker.remove();if(routeLine)routeLine.remove();dest=null;info.style.display='none';};
+  $('clearroute').onclick=()=>{if(destMarker)destMarker.remove();if(routeLine)routeLine.remove();dest=null;routeSteps=[];$('nextturn').style.display='none';$('dashbar').style.display='none';info.style.display='none';};
 }
 async function doSearch(){
   const q=$('q').value.trim(); if(!q)return;
@@ -555,11 +572,54 @@ function initSearch(){
   document.body.appendChild($('routeinfo'));
   $('bsearch').onclick=()=>{const el=$('search');el.classList.toggle('open');if(el.classList.contains('open'))$('q').focus();};
   const hb=$('bheading');
-  hb.onclick=()=>{headingUp=!headingUp;hb.textContent=headingUp?'🧭':'⬆️';hb.title=headingUp?'行駛方向朝上':'北方朝上';if(map&&map.setBearing)map.setBearing(headingUp?heading:0);};
+  hb.onclick=()=>{headingUp=!headingUp;hb.textContent=headingUp?'🧭':'⬆️';hb.title=headingUp?'行駛方向朝上':'北方朝上';$('map').style.transform=headingUp?`rotate(${-heading}deg)`:'rotate(0deg)';};
   $('qbtn').onclick=doSearch;
   $('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
   if(map)map.on('contextmenu',e=>setDest(e.latlng.lat,e.latlng.lng,'地圖上選的位置'));
 }
+
+
+/* ---------- Dashla-like: next turn, ETA, battery, speed cameras ---------- */
+let routeSteps=[], routeTotal=0, camList=[], camAt=0;
+const TURN={left:'⬅️ 左轉',right:'➡️ 右轉','slight left':'↖️ 稍向左','slight right':'↗️ 稍向右','sharp left':'⬅️ 大左轉','sharp right':'➡️ 大右轉',straight:'⬆️ 直行',uturn:'↩️ 迴轉'};
+function showNextTurn(){
+  const el=$('nextturn');
+  if(!dest||!routeSteps.length||!pos){el.style.display='none';return;}
+  let best=null,bd=1e12;
+  routeSteps.forEach(st=>{const d=dist(pos,[st.location[1],st.location[0]]);if(d<bd){bd=d;best=st;}});
+  const idx=routeSteps.indexOf(best);
+  const nxt=routeSteps[Math.min(idx+1,routeSteps.length-1)];
+  const m=nxt.maneuver||{};
+  const label=TURN[m.modifier]||(m.type==='arrive'?'🏁 到達目的地':'⬆️ 直行');
+  el.style.display='block';
+  el.innerHTML='<span class="arrow">'+label.split(' ')[0]+'</span> <b>'+label.split(' ').slice(1).join(' ')+'</b>'
+    +'<div class="sub">'+fmtDist(bd)+' 後 · '+(nxt.name||'繼續直行')+'</div>';
+  const remain=routeSteps.slice(idx).reduce((a,st)=>a+(st.distance||0),0);
+  const eta=new Date(Date.now()+remain/1000/28*3600*1000);
+  $('eta').textContent='🏁 '+eta.getHours()+':'+String(eta.getMinutes()).padStart(2,'0')+' 到 · 剩 '+fmtDist(remain);
+  $('dashbar').style.display='flex';
+}
+async function checkCameras(){
+  if(!pos||Date.now()-camAt<120000)return; camAt=Date.now();
+  try{
+    const q='[out:json];node["highway"="speed_camera"](around:3000,'+pos[0]+','+pos[1]+');out;';
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
+    const j=await r.json();
+    camList=(j.elements||[]).map(e=>[e.lat,e.lon]);
+  }catch(e){}
+}
+function camWarn(){
+  const el=$('camalert');
+  if(!pos||!camList.length){el.style.display='none';return;}
+  const d=Math.min(...camList.map(c=>dist(pos,c)));
+  if(d<600){el.style.display='block';el.textContent='📸 前方 '+Math.round(d)+' 公尺有測速照相';}
+  else el.style.display='none';
+}
+if(navigator.getBattery)navigator.getBattery().then(b=>{
+  const upd=()=>{$('phonebatt').textContent='🔋 '+Math.round(b.level*100)+'%';};
+  upd();b.addEventListener('levelchange',upd);
+});
+setInterval(()=>{showNextTurn();checkCameras();camWarn();},4000);
 
 /* ---------- start ---------- */
 function boot(saved) {

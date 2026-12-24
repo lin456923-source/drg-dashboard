@@ -133,6 +133,13 @@ button{font:inherit;color:inherit}
 #map{transition:none!important}
 </style>
 <div id="lockedarrow"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="rgba(10,132,255,.22)" stroke="#fff" stroke-width="3"/><path d="M42 12 60 64 42 52 24 64z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></div>
+
+<style>
+.dashla #musicpanel{display:block;left:calc(env(safe-area-inset-left) + 14px);right:auto;top:calc(env(safe-area-inset-top) + 110px);width:min(320px,34vw)}
+.dashla #tripp,.dashla #hcard{opacity:0}
+.dashla #lockedarrow{left:80%}
+.dashla #fade{width:62vw}
+</style>
 <button id="bsearch" aria-label="搜尋目的地">🔍</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
@@ -676,15 +683,16 @@ setInterval(()=>{showNextTurn();checkCameras();camWarn();},4000);
 
 
 /* ---------- layout switch: speed center / side / full map ---------- */
-let layoutMode='side';
+let layoutMode='dashla';
 function applyLayout(){
   root.classList.toggle('side',layoutMode==='side');
   root.classList.toggle('full',layoutMode==='full');
+  root.classList.toggle('dashla',layoutMode==='dashla');
   st.mode=layoutMode==='full'?'full':'dash';
   setTimeout(()=>recenter(true),80);
 }
 $('blayout').onclick=()=>{
-  layoutMode=layoutMode==='center'?'side':layoutMode==='side'?'full':'center';
+  layoutMode=layoutMode==='dashla'?'side':layoutMode==='side'?'center':layoutMode==='center'?'full':'dashla';
   applyLayout();
 };
 
@@ -706,7 +714,7 @@ function boot(saved) {
   if (saved && saved.trip) st.trip = saved.trip;
   initMap();
   initSearch();
-  root.classList.add('side');
+  root.classList.add('dashla');
   layout();
   applyTheme(); applyMode();
   $('sign').textContent = st.limit;

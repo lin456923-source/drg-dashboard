@@ -9,221 +9,117 @@
 <meta name="apple-mobile-web-app-title" content="DRG 儀表">
 <meta name="theme-color" content="#050608">
 <title>DRG 手機儀表</title>
-<meta name="claude:search" content="A motorcycle dashboard for a phone held sideways: a large glowing round speedometer, a live street map with the ride's track, trip distance, ride time, average and top speed. It reads speed from the phone's GPS, shows the road name, weather and heading, warns when over a set speed, and has a demo ride. Similar to a scooter TFT display or a CarPlay-style dash app.">
+<meta name="claude:search" content="A motorcycle dashboard for a phone held sideways, in the style of a Tesla dash app: a glowing round speedometer, a smooth map that turns with the direction of travel, a music player panel, and in-dash navigation with the next turn and arrival time. It reads speed from the phone's GPS, searches nearby places, plans motorcycle routes that avoid freeways, and has four layouts and a demo ride.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 :root{--track:rgba(255,255,255,.08);--bg:#050608;--t:#f5f5f7;--s:#8e8e93;--glass:rgba(28,33,46,.55);--gl:rgba(255,255,255,.1);--disc1:#1e1619;--disc2:#0a0809;--ring:#f2a7bf;--num:#fff;--blue:#0a84ff;--red:#ff453a;color-scheme:dark}
-:root.day{--track:rgba(0,0,0,.07);--bg:#f2f2ee;--t:#1d1d1f;--s:#6e6e73;--glass:rgba(255,255,255,.74);--gl:rgba(0,0,0,.07);--disc1:#fff;--disc2:#f7edf0;--num:#1d1d1f;color-scheme:light}
+:root.day{--track:rgba(0,0,0,.07);--bg:#f2f2ee;--t:#1d1d1f;--s:#6e6e73;--glass:rgba(255,255,255,.76);--gl:rgba(0,0,0,.07);--disc1:#fff;--disc2:#f7edf0;--num:#1d1d1f;color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--t);font-family:Inter,"Noto Sans TC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
-button{font:inherit;color:inherit}
+button,input{font:inherit;color:inherit}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 1px var(--gl);border-radius:20px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-#map{position:fixed;inset:-40%;background:var(--bg);z-index:0;transition:transform .6s ease}
-.leaflet-marker-pane{z-index:900!important}
-.leaflet-container{background:var(--bg);font-family:inherit}
-:root:not(.day) .leaflet-tile{filter:invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9)}
-.leaflet-control-attribution{font-size:9px;background:color-mix(in srgb,var(--bg) 60%,transparent)!important;color:var(--s)!important}
-.leaflet-control-attribution a{color:var(--s)!important}
-.leaflet-bottom.leaflet-right{bottom:calc(env(safe-area-inset-bottom) + 2px);right:env(safe-area-inset-right)}
-.me{background:none;border:0}
-.me svg{display:block;transition:transform .6s}
-#fade{position:fixed;top:0;bottom:0;left:0;width:72vw;background:linear-gradient(90deg,var(--bg) 0 46%,color-mix(in srgb,var(--bg) 78%,transparent) 66%,transparent 100%);pointer-events:none;transition:opacity .5s}
+#map{position:fixed;inset:0;background:var(--bg)}
+.maplibregl-ctrl-attrib{font-size:9px!important;background:color-mix(in srgb,var(--bg) 60%,transparent)!important;color:var(--s)!important}
+.maplibregl-ctrl-attrib a{color:var(--s)!important}
+.maplibregl-ctrl-bottom-right{bottom:env(safe-area-inset-bottom);right:env(safe-area-inset-right)}
+#fade{position:fixed;inset:0;pointer-events:none;transition:background .5s,opacity .5s}
+.L-dashla #fade{background:linear-gradient(90deg,var(--bg) 0 33%,color-mix(in srgb,var(--bg) 78%,transparent) 48%,transparent 70%)}
+.L-dashla.mirror #fade{background:linear-gradient(270deg,var(--bg) 0 33%,color-mix(in srgb,var(--bg) 78%,transparent) 48%,transparent 70%)}
+.L-side #fade{background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 85%,transparent) 0 16%,transparent 38%)}
+.L-side.mirror #fade{background:linear-gradient(270deg,color-mix(in srgb,var(--bg) 85%,transparent) 0 16%,transparent 38%)}
+.L-center #fade{background:radial-gradient(ellipse 34vw 40vh at 50% 26%,color-mix(in srgb,var(--bg) 88%,transparent) 30%,transparent 100%)}
+.L-full #fade{opacity:0}
 #topshade{position:fixed;left:0;right:0;top:0;height:16vh;background:linear-gradient(color-mix(in srgb,var(--bg) 80%,transparent),transparent);pointer-events:none}
 #botshade{position:fixed;left:0;right:0;bottom:0;height:20vh;background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 88%,transparent));pointer-events:none}
-.full #fade{opacity:0}
+#me{position:fixed;left:0;top:0;width:66px;height:66px;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45));display:none}
+.hasfix #me{display:block}
 #probe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#mapnote{position:fixed;left:50%;top:44%;transform:translateX(-50%);color:var(--s);font-size:14px;text-align:center;pointer-events:none;display:none}
+.nomap #mapnote{display:block}
 </style>
-
 <div id="map"></div>
 <div id="fade"></div><div id="topshade"></div><div id="botshade"></div>
+<svg id="me" viewBox="0 0 66 66"><circle cx="33" cy="33" r="30" fill="rgba(10,132,255,.2)"/><path d="M33 7 47 49 33 41 19 49z" fill="#0a84ff" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/></svg>
+<div id="mapnote">這裡載不到地圖，用你自己的網址開就會有</div>
 <div id="probe"></div>
-<style>
-#search{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);width:min(520px,92vw);z-index:1200;font-family:inherit;display:none}
-#search.open{display:block}
-#bsearch{position:fixed;top:calc(env(safe-area-inset-top) + 64px);right:calc(env(safe-area-inset-right) + 14px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;background:rgba(255,255,255,.96);font-size:23px;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
-#searchbar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.96);border-radius:999px;padding:8px 8px 8px 18px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
-#searchbar input{flex:1;border:0;outline:0;font-size:17px;background:transparent;color:#111;min-width:0}
-#searchbar button{border:0;border-radius:999px;background:#1a73e8;color:#fff;font-size:15px;font-weight:700;padding:10px 18px;cursor:pointer}
-#results{margin-top:8px;background:rgba(255,255,255,.97);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);display:none}
-#results button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:13px 18px;font-size:16px;color:#111;cursor:pointer;border-bottom:1px solid #eee}
-#results button small{display:block;color:#666;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#routeinfo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 44px);width:min(520px,92vw);z-index:1200;background:rgba(17,17,17,.92);color:#fff;border-radius:18px;padding:14px 18px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-#routeinfo b{font-size:19px}
-#routeinfo .sub{color:#bbb;font-size:14px;margin-top:2px}
-#routeinfo .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-#routeinfo .btns a,#routeinfo .btns button{border:0;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
-#routeinfo .g{background:#1a73e8;color:#fff}
-#routeinfo .a{background:#fff;color:#111}
-#routeinfo .x{background:#333;color:#fff}
-</style>
-
-<style>
-#bheading{position:fixed;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 128px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;font-size:23px;background:rgba(17,17,17,.9);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
-</style>
-<button id="bheading" aria-label="切換地圖方向">🧭</button>
-
-<style>
-#nextturn{position:fixed;left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 64px);z-index:1200;background:rgba(17,17,17,.92);color:#fff;border-radius:18px;padding:12px 18px;display:none;max-width:46vw;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-#nextturn .arrow{font-size:34px;line-height:1}
-#nextturn b{font-size:19px}
-#nextturn .sub{color:#bbb;font-size:14px}
-#dashbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 40px);z-index:1100;display:none;gap:8px}
-#dashbar .chip{background:rgba(17,17,17,.88);color:#fff;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-#dashbar a.chip{text-decoration:none}
-#camalert{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:1300;background:#c62828;color:#fff;border-radius:999px;padding:10px 20px;font-size:17px;font-weight:800;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-</style>
-<div id="nextturn"></div>
-<div id="camalert"></div>
-<div id="dashbar">
-  <span class="chip" id="eta"></span>
-  <span class="chip" id="phonebatt">🔋 --%</span>
-  <a class="chip" href="https://open.spotify.com" target="_blank" rel="noopener">🎵 音樂</a>
-</div>
-
-<style>
-.side #dial{left:30px;top:120px;transform:scale(.6);transform-origin:top left}
-.side #tripp{opacity:0}
-.side #fade{width:40vw}
-#blayout{position:fixed;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 192px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;background:rgba(255,255,255,.96);box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
-</style>
-<button id="blayout" aria-label="切換版面">▦</button>
-
-<style>
-#bmusic{position:fixed;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 256px);z-index:1200;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;background:rgba(17,17,17,.9);box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
-#musicpanel{position:fixed;right:calc(env(safe-area-inset-right) + 76px);top:calc(env(safe-area-inset-top) + 64px);z-index:1250;width:min(380px,80vw);background:rgba(17,17,17,.94);border-radius:20px;padding:14px;display:none;box-shadow:0 12px 36px rgba(0,0,0,.45);color:#fff}
-#musicpanel.open{display:block}
-#musicpanel iframe{width:100%;height:152px;border:0;border-radius:14px}
-#musicpanel .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-#musicpanel button{border:0;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;background:#2a2a2a;color:#fff;cursor:pointer}
-#musicpanel input{flex:1;min-width:0;border:0;border-radius:999px;padding:9px 14px;font-size:14px;outline:0}
-</style>
-<button id="bmusic" aria-label="音樂">🎵</button>
-<div id="musicpanel">
-  <iframe id="musicframe" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"></iframe>
-  <div class="row">
-    <button data-pl="37i9dQZF1DXcBWIGoYBM5M">熱門</button>
-    <button data-pl="37i9dQZF1DWXRqgorJj26U">搖滾</button>
-    <button data-pl="37i9dQZF1DX4sWSpwq3LiO">放鬆</button>
-    <button data-pl="37i9dQZF1DX8Uebhn9wzrS">華語</button>
-  </div>
-  <div class="row">
-    <input id="musiclink" placeholder="貼上你的 Spotify 歌單連結">
-    <button id="musicgo">播放</button>
-  </div>
-</div>
-
-<style>
-#lockedarrow{position:fixed;left:78%;top:58%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45));transition:left .5s ease}
-.side #lockedarrow{left:62%}
-.full #lockedarrow{left:50%;top:64%}
-#map{transition:none!important}
-</style>
-<div id="lockedarrow"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="rgba(10,132,255,.22)" stroke="#fff" stroke-width="3"/><path d="M42 12 60 64 42 52 24 64z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></div>
-
-<style>
-.dashla #musicpanel{display:block;left:calc(env(safe-area-inset-left) + 14px);right:auto;top:calc(env(safe-area-inset-top) + 110px);width:min(320px,34vw)}
-.dashla #tripp,.dashla #hcard{opacity:0}
-.dashla #lockedarrow{left:80%}
-.dashla #fade{width:62vw}
-</style>
-
-<style>
-#icons{display:none!important}
-#bsearch,#bheading,#blayout,#bmusic{right:calc(env(safe-area-inset-right) + 12px);width:50px;height:50px;background:rgba(17,17,17,.88);color:#fff;font-size:21px}
-#bsearch{top:calc(env(safe-area-inset-top) + 58px)}
-#bheading{top:calc(env(safe-area-inset-top) + 116px)}
-#blayout{top:calc(env(safe-area-inset-top) + 174px)}
-#bmusic{top:calc(env(safe-area-inset-top) + 232px)}
-</style>
-
-<style>
-#bsearch,#bheading,#blayout,#bmusic{position:fixed;top:calc(env(safe-area-inset-top) + 12px);width:48px;height:40px;border:0;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--gl);color:inherit;font-size:19px;display:grid;place-items:center;cursor:pointer;z-index:1200}
-#bsearch{right:calc(env(safe-area-inset-right) + 196px)}
-#bheading{right:calc(env(safe-area-inset-right) + 140px)}
-#blayout{right:calc(env(safe-area-inset-right) + 84px)}
-#bmusic{right:calc(env(safe-area-inset-right) + 28px)}
-#map{inset:-28%;will-change:transform}
-.leaflet-tile{will-change:transform}
-</style>
-<button id="bsearch" aria-label="搜尋目的地">🔍</button>
-<div id="search">
-  <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
-  <div id="results"></div>
-  <div id="routeinfo"></div>
-</div>
-
 
 <style>
 #hud{position:fixed;left:0;top:0;width:1200px;height:540px;transform-origin:0 0;pointer-events:none}
-#hud button,#sheet,#recenter{pointer-events:auto}
-.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 1px var(--gl);border-radius:20px}
+#hud button,#hud iframe{pointer-events:auto}
 .hud{position:absolute;transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),opacity .4s,transform .55s cubic-bezier(.2,.8,.2,1)}
-#top{position:absolute;left:40px;right:40px;top:14px;height:40px;display:flex;align-items:center;gap:22px}
+#top{position:absolute;left:40px;right:40px;top:14px;height:44px;display:flex;align-items:center;gap:20px}
 #clock{font-weight:600;font-size:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 #wx{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:500}
 #wx small{color:var(--s);font-size:15px;font-weight:400}
 #demo{display:none;padding:3px 10px;border-radius:9px;background:#ff9f0a;color:#111;font-size:14px;font-weight:600}
 .demo #demo{display:block}
 #icons{margin-left:auto;display:flex;align-items:center;gap:10px}
-#icons button{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--gl);border:0;border-radius:14px;width:48px;height:40px;display:grid;place-items:center;cursor:pointer}
-#bot{position:absolute;left:40px;right:40px;bottom:10px;height:28px;display:flex;align-items:center;font-size:17px}
+.ib{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--gl);border:0;border-radius:14px;width:50px;height:42px;display:grid;place-items:center;cursor:pointer;transition:background .2s}
+.ib.on{background:var(--blue);color:#fff;box-shadow:none}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bhead svg{transition:transform .4s}
+.north #bhead svg{transform:none}
+#bot{position:absolute;left:40px;right:40px;bottom:10px;height:28px;display:flex;align-items:center;gap:16px;font-size:17px}
 #gps{display:flex;align-items:center;gap:8px;font-weight:500}
 #gps i{width:9px;height:9px;border-radius:50%;background:#8e8e93}
 #gps.ok i{background:#30d158}#gps.weak i{background:#ff9f0a}
-#gps small,#btrip small{color:var(--s);font-weight:400;font-size:13px}
-#road{position:absolute;left:50%;transform:translateX(-50%);font-weight:500;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
-#btrip{margin-left:auto;display:flex;align-items:baseline;gap:8px;font-weight:600;margin-right:110px}
+#gps small,#btrip small,#batt small{color:var(--s);font-weight:400;font-size:13px}
+#batt{font-weight:500;display:none}
+#road{position:absolute;left:50%;transform:translateX(-50%);font-weight:500;white-space:nowrap;max-width:480px;overflow:hidden;text-overflow:ellipsis}
+.nav #road{font-weight:600}
+#btrip{margin-left:auto;display:flex;align-items:baseline;gap:8px;font-weight:600;margin-right:96px}
 </style>
-
 <div id="hud">
   <div id="top">
     <span id="clock">--:--</span>
     <span id="wx"></span>
     <span id="demo">示範中</span>
     <div id="icons">
-      <button id="bmode" aria-label="切換儀表／全地圖"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
-      <button id="btheme" aria-label="白天／夜間"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
-      <button id="bset" aria-label="設定"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button>
+      <button class="ib" id="bsearch" aria-label="搜尋目的地"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+      <button class="ib" id="bhead" aria-label="地圖方向"><svg viewBox="0 0 24 24"><path d="M12 3 18.5 20 12 16.2 5.5 20z"/></svg></button>
+      <button class="ib" id="blayout" aria-label="切換版面"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14M15 5v14"/></svg></button>
+      <button class="ib" id="btheme" aria-label="白天／夜間"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+      <button class="ib" id="bset" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></button>
     </div>
   </div>
 
 <style>
-#tripp{left:70px;top:104px;width:280px}
-.full #tripp{opacity:0;transform:translateX(-30px)}
-.lab{font-size:16px;font-weight:500;color:var(--s)}
-#tdist{font-size:76px;font-weight:300;letter-spacing:-.03em;line-height:1.05;margin-top:6px;font-variant-numeric:tabular-nums}
-#tdist small{font-size:24px;font-weight:500;color:var(--s);margin-left:6px;letter-spacing:0}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px;margin-top:22px}
-.stats b{display:block;font-size:32px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
-.stats span{font-size:14px;color:var(--s)}
-#dial{left:408px;top:80px;width:384px;height:384px;border-radius:50%;background:radial-gradient(circle at 50% 42%,var(--disc1),var(--disc2) 78%);box-shadow:0 0 0 2.6px var(--ring),0 0 36px 6px color-mix(in srgb,var(--ring) 45%,transparent),inset 0 0 0 11px rgba(255,255,255,.025);display:flex;flex-direction:column;align-items:center;justify-content:center}
+#music{left:40px;top:70px;width:330px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.mirror #music{left:830px}
+.L-side #music,.L-center #music,.L-full #music{opacity:0;visibility:hidden;transform:translateX(-30px)}
+.mirror.L-side #music,.mirror.L-center #music,.mirror.L-full #music{transform:translateX(30px)}
+#mchips{display:flex;gap:6px}
+#mchips button{flex:1;border:0;border-radius:11px;height:38px;background:color-mix(in srgb,var(--t) 10%,transparent);font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
+#mchips button.on{background:var(--blue);color:#fff}
+#player{position:relative;height:352px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--t) 6%,transparent)}
+#player p{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--s);font-size:15px;line-height:1.5}
+#player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#dial{left:408px;top:80px;width:384px;height:384px;border-radius:50%;background:radial-gradient(circle at 50% 42%,var(--disc1),var(--disc2) 78%);box-shadow:0 0 0 2.6px var(--ring),0 0 36px 6px color-mix(in srgb,var(--ring) 45%,transparent),inset 0 0 0 11px rgba(255,255,255,.025);display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:50% 0}
 .day #dial{box-shadow:0 0 0 2.6px var(--ring),0 0 30px 2px color-mix(in srgb,var(--ring) 35%,transparent),0 18px 40px rgba(120,80,95,.18)}
+.L-side #dial{left:44px;top:132px;transform:scale(.72);transform-origin:0 0}
+.mirror.L-side #dial{left:880px}
+.L-center #dial{top:66px;transform:scale(.6)}
+.L-full #dial{opacity:0;transform:scale(.6)}
 #arc{position:absolute;inset:-14px;width:412px;height:412px;transform:rotate(135deg)}
 #arc circle{fill:none;stroke-width:5;stroke-linecap:round}
 #spd{font-weight:200;font-size:156px;line-height:1;letter-spacing:-.04em;color:var(--num);font-variant-numeric:tabular-nums;margin-top:20px}
 #unit{color:var(--s);font-size:21px;font-weight:500;margin-top:6px}
 .alert #dial{--ring:var(--red)}.alert #spd,.alert #topspd{color:var(--red)}
 .stale #spd{opacity:.4}
-.full #dial{opacity:0;transform:scale(.6)}
-#topspd{left:600px;top:62px;transform:translateX(-50%);font-weight:600;font-size:66px;letter-spacing:-.03em;text-shadow:0 2px 12px rgba(0,0,0,.45);opacity:0;font-variant-numeric:tabular-nums}
+#topspd{left:600px;top:66px;transform:translateX(-50%);font-weight:600;font-size:66px;letter-spacing:-.03em;text-shadow:0 2px 12px rgba(0,0,0,.45);opacity:0;font-variant-numeric:tabular-nums}
 #topspd small{font-size:20px;font-weight:500;color:var(--s);margin-left:6px;letter-spacing:0}
-.full #topspd{opacity:1}
+.L-full #topspd{opacity:1}
 </style>
-  <div id="tripp" class="hud">
-    <div class="lab">本次行程</div>
-    <div id="tdist">0.0<small>km</small></div>
-    <div class="stats">
-      <div><b id="ttime">0:00</b><span>騎乘時間</span></div>
-      <div><b id="tavg">0</b><span>平均 km/h</span></div>
-      <div><b id="tmax">0</b><span>最高 km/h</span></div>
-      <div><b id="talt">--</b><span>海拔 m</span></div>
-    </div>
+  <div id="music" class="hud glass">
+    <div id="mchips"></div>
+    <div id="player"><p>音樂播放器載入中…<br>在 Claude 裡面不會出現，用你自己的網址開就有</p></div>
   </div>
   <div id="dial" class="hud">
     <svg id="arc" viewBox="0 0 412 412"><circle cx="206" cy="206" r="198" stroke="var(--track)" stroke-dasharray="933 1244"/><circle id="arcv" cx="206" cy="206" r="198" stroke="var(--ring)" stroke-dasharray="0 1244"/></svg>
@@ -232,97 +128,150 @@ button{font:inherit;color:inherit}
   <div id="topspd" class="hud"><span id="spd2">--</span><small>km/h</small></div>
 
 <style>
-#hcard,#alert{left:904px;top:64px;width:260px;height:100px;padding:0 16px;display:flex;gap:14px;align-items:center}
-.full #hcard,.full #alert{left:36px}
-.alert #hcard{opacity:0}
-#htile{flex:none;width:56px;height:56px;border-radius:15px;background:linear-gradient(#4a98ff,#1f6bf0);display:grid;place-items:center}
-#htile svg{transition:transform .6s}
-#hdir{font-size:30px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
-#hsub{font-size:15px;color:var(--s);margin-top:3px;font-variant-numeric:tabular-nums}
-#alert{background:rgba(120,20,24,.6);opacity:0;transform:translateY(-12px)}
-.alert #alert{opacity:1;transform:none}
+#card,#alert{left:904px;top:64px;width:260px;min-height:100px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+.mirror.L-dashla #card,.mirror.L-dashla #alert,.mirror.L-side #card,.mirror.L-side #alert,.mirror.L-center #card,.mirror.L-center #alert,.L-full #card,.L-full #alert{left:36px}
+.mirror.L-full #card,.mirror.L-full #alert{left:904px}
+.alerting #card{opacity:0}
+#ctile{flex:none;width:58px;height:58px;border-radius:15px;background:linear-gradient(#4a98ff,#1f6bf0);display:grid;place-items:center}
+#ctile svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .6s}
+#ctitle{font-size:30px;font-weight:600;letter-spacing:-.01em;line-height:1.1;font-variant-numeric:tabular-nums}
+#ctitle small{font-size:17px;font-weight:500;color:var(--s);margin-left:3px}
+#csub{font-size:15px;color:var(--s);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+#alert{background:rgba(120,20,24,.62);opacity:0;transform:translateY(-12px)}
+.alerting #alert{opacity:1;transform:none}
 #sign{flex:none;width:62px;height:62px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 6px #ff3b30;display:grid;place-items:center;color:#111;font-weight:650;font-size:25px;letter-spacing:-.02em}
-#alert b{display:block;font-size:16px;font-weight:500;color:#ff8a80}
-#aspd{font-size:30px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
-#aspd small{font-size:17px;color:#ffb4ad;margin-left:3px}
-#mini{left:36px;top:372px;width:260px;height:96px;padding:14px 18px;opacity:0;display:grid;grid-template-columns:1fr 1fr;align-items:center}
-.full #mini{opacity:1}
+#sign svg{width:30px;height:30px;fill:none;stroke:#111;stroke-width:2;stroke-linejoin:round}
+#atitle{display:block;font-size:16px;font-weight:500;color:#ff8a80}
+#aval{font-size:30px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+#aval small{font-size:17px;color:#ffb4ad;margin-left:3px}
+#mini{left:36px;top:372px;width:260px;height:96px;padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+.L-dashla #mini{opacity:0}
+.L-side #mini{left:850px}.mirror.L-side #mini{left:36px}
 #mini b{display:block;font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #mini span{font-size:13px;color:var(--s)}
-#comp{left:1130px;top:420px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:16px}
-#comp::before{content:"";position:absolute;top:-1px;left:17.5px;border:3.5px solid transparent;border-top:6px solid var(--red)}
-#recenter{position:absolute;left:1034px;top:300px;transform:translateX(-50%);border:0;padding:0 22px;height:48px;border-radius:24px;font-size:17px;font-weight:600;cursor:pointer;display:none}
-.full #recenter{left:600px;top:440px}
-.free #recenter{display:block}
+#comp{left:1130px;top:420px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
+.mirror.L-dashla #comp{left:28px}
+#comp b{display:grid;place-items:center;width:42px;height:42px;font-weight:600;font-size:16px;transition:transform .3s}
+#comp b::before{content:"";position:absolute;top:-1px;left:17.5px;border:3.5px solid transparent;border-top:6px solid var(--red)}
+#recenter{left:1034px;top:192px;transform:translateX(-50%);border:0;padding:0 22px;height:48px;border-radius:24px;font-size:17px;font-weight:600;cursor:pointer;opacity:0;visibility:hidden}
+.mirror.L-dashla #recenter,.mirror.L-side #recenter,.mirror.L-center #recenter,.L-full #recenter{left:166px}
+.mirror.L-full #recenter{left:1034px}
+.free #recenter{opacity:1;visibility:visible}
 </style>
-  <div id="hcard" class="hud glass">
-    <div id="htile"><svg id="harrow" width="30" height="30" viewBox="0 0 24 24"><path d="M12 2.5 19 20l-7-4-7 4z" fill="#fff"/></svg></div>
-    <div><div id="hdir">--</div><div id="hsub">等待 GPS</div></div>
+  <div id="card" class="hud glass">
+    <div id="ctile"><svg id="cicon" viewBox="0 0 24 24"><path d="M12 3 18.5 20 12 16.2 5.5 20z" fill="#fff" stroke="none"/></svg></div>
+    <div><div id="ctitle">--</div><div id="csub">等待 GPS</div></div>
   </div>
   <div id="alert" class="hud glass">
     <div id="sign">60</div>
-    <div><b>超過設定的速限</b><div id="aspd">0<small>km/h</small></div></div>
+    <div><span id="atitle">超過設定的速限</span><div id="aval">0<small>km/h</small></div></div>
   </div>
   <div id="mini" class="hud glass">
     <div><b id="mdist">0.0</b><span>行程 km</span></div>
     <div><b id="mtime">0:00</b><span>騎乘時間</span></div>
   </div>
-  <div id="comp" class="hud glass">N</div>
-  <button id="recenter" class="glass">回到目前位置</button>
+  <div id="comp" class="hud glass"><b id="compn">N</b></div>
+  <button id="recenter" class="hud glass">回到目前位置</button>
 
   <div id="bot">
     <span id="gps"><i></i><span id="gpst">GPS 未啟動</span></span>
+    <span id="batt"></span>
     <span id="road"></span>
     <span id="btrip"><span id="bdist">0.0</span><small>km</small></span>
   </div>
 </div>
 
 <style>
-#sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-46%);width:min(560px,92vw);max-height:88vh;overflow:auto;padding:20px 22px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:20}
-#sheet.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.panel{position:fixed;z-index:20;border-radius:22px;padding:16px 18px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.panel.glass{background:color-mix(in srgb,var(--bg) 88%,transparent)}
+.panel.on{opacity:1;pointer-events:auto}
+#search{left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-10px);width:min(560px,78vw);max-height:84vh;overflow:auto}
+#search.on{transform:translate(-50%,0)}
+.srow{display:flex;gap:8px}
+#q{flex:1;height:46px;border:0;border-radius:13px;padding:0 14px;font-size:17px;background:color-mix(in srgb,var(--t) 10%,transparent);outline:none}
+#q:focus{box-shadow:0 0 0 2px var(--blue)}
+.srow button,.act button,.chips button{border:0;border-radius:12px;min-height:46px;padding:0 16px;background:color-mix(in srgb,var(--t) 10%,transparent);cursor:pointer;font-size:16px;font-weight:500}
+.go{background:var(--blue)!important;color:#fff}
+#results{margin-top:8px}
+#results button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 6px;border-bottom:1px solid var(--gl);cursor:pointer;font-size:16px;font-weight:500}
+#results button small{display:block;color:var(--s);font-size:13px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#results button i{float:right;font-style:normal;color:var(--blue);font-weight:600;margin-left:10px}
+#results p{margin:10px 6px;color:var(--s);font-size:14px}
+#slock{display:none;margin:4px 2px 0;color:#ff9f0a;font-size:15px}
+.locked #slock{display:block}.locked .srow,.locked #results{display:none}
+#rcard{left:calc(14px + env(safe-area-inset-left));bottom:calc(44px + env(safe-area-inset-bottom));transform:translateY(10px);width:min(420px,52vw);padding:14px 16px}
+.mirror #rcard{left:auto;right:calc(14px + env(safe-area-inset-right))}
+#rcard.on{transform:none}
+#rname{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rinfo{color:var(--s);font-size:14px;margin-top:3px;line-height:1.5}
+#rcard .act{margin-top:12px}
+#rlinks{margin-top:8px;font-size:13px;color:var(--s)}
+#rlinks a{color:var(--blue)}
+#sheet{left:50%;top:50%;transform:translate(-50%,-46%);width:min(600px,92vw);max-height:88vh;overflow:auto;padding:20px 22px}
+#sheet.on{transform:translate(-50%,-50%)}
 #sheet h3{margin:0 0 10px;font-size:17px;font-weight:600}
 #sheet h3+p{margin:-6px 0 10px;font-size:13px;color:var(--s)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.chips button,.act button{border:0;border-radius:12px;min-height:44px;padding:0 16px;background:color-mix(in srgb,var(--t) 10%,transparent);cursor:pointer;font-size:16px;font-weight:500}
 .chips button.on{background:var(--blue);color:#fff}
 .act{display:flex;flex-wrap:wrap;gap:8px}
-.act button.go{background:var(--blue);color:#fff}
+#mlinkrow{margin-bottom:18px}
+#mlink{flex:1;height:46px;border:0;border-radius:13px;padding:0 14px;font-size:16px;background:color-mix(in srgb,var(--t) 10%,transparent);outline:none}
+#mmsg{font-size:13px;color:var(--s);margin:-12px 0 16px}
 #tips{margin:16px 0 0;padding-left:18px;font-size:13px;color:var(--s);line-height:1.6}
+#start{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#start.off{display:none}
+#start>div{max-width:540px;text-align:center}
+#start h1{margin:0;font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+#start p{margin:10px 0 0;color:var(--s);font-size:15px;line-height:1.55}
+#start .act{justify-content:center;margin-top:20px}
+#start .act button{min-height:50px;padding:0 24px;font-size:17px}
+#msg{color:#ff9f0a!important}
 </style>
-<div id="sheet" class="glass" role="dialog" aria-label="設定">
+<div id="search" class="panel glass" role="dialog" aria-label="搜尋目的地">
+  <div class="srow"><input id="q" type="search" enterkeyhint="search" placeholder="搜尋目的地，例如：麻古" autocomplete="off"><button id="qgo" class="go">搜尋</button><button id="qx" aria-label="關閉">關閉</button></div>
+  <div id="slock">騎乘中不能打字搜尋，停下來再用</div>
+  <div id="results"></div>
+</div>
+<div id="rcard" class="panel glass" role="dialog" aria-label="目的地">
+  <div id="rname">--</div>
+  <div id="rinfo">路線規劃中…</div>
+  <div class="act"><button id="rgo" class="go">開始導航</button><button id="rclear">清除</button></div>
+  <div id="rlinks"></div>
+</div>
+<div id="sheet" class="panel glass" role="dialog" aria-label="設定">
   <h3>超速提醒</h3>
-  <p>超過就把時速環變紅，右上角跳出提醒</p>
+  <p>超過就把時速環變紅，跳出提醒</p>
   <div class="chips" id="climit"></div>
+  <h3>版面</h3>
+  <div class="chips" id="clayout"></div>
+  <div class="chips" id="cmirror"></div>
+  <h3>地圖方向</h3>
+  <div class="chips" id="chead"></div>
   <h3>白天／夜間</h3>
   <div class="chips" id="ctheme"></div>
+  <h3>我的歌單</h3>
+  <p>貼上 Spotify 或 YouTube／YouTube Music 的歌單連結</p>
+  <div class="srow" id="mlinkrow"><input id="mlink" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/… 或 music.youtube.com/playlist?list=…" autocomplete="off"><button id="mapply">套用</button></div>
+  <div id="mmsg"></div>
+  <h3>OpenStreetMap 測速點</h3>
+  <p>資料不完整，只能參考；測速照相請以神盾為主</p>
+  <div class="chips" id="ccam"></div>
   <div class="act">
     <button id="breset">重設行程</button>
     <button id="bdemo">示範騎乘</button>
     <button id="bclose" class="go">完成</button>
   </div>
   <ul id="tips">
-    <li>螢幕常亮：開始騎乘時會自動要求；如果還是會暗掉，到 設定 → 螢幕顯示與亮度 → 自動鎖定 → 永不。</li>
-    <li>全螢幕：Safari 按分享 → 加入主畫面，之後從主畫面圖示打開就沒有網址列。</li>
-    <li>行程數字存在這支手機裡，關掉再開還在，按「重設行程」歸零。</li>
+    <li>導航用機車路線，會盡量避開國道和收費路段；出發前還是看一眼路線。</li>
+    <li>先開神盾再開這個儀表，神盾會在背景用聲音報測速照相。</li>
+    <li>螢幕常亮：開始騎乘時會自動要求；還是會暗掉就到 設定 → 螢幕顯示與亮度 → 自動鎖定 → 永不。</li>
+    <li>全螢幕：Safari 按分享 → 加入主畫面，從主畫面圖示打開就沒有網址列。</li>
   </ul>
 </div>
-
-<style>
-#start{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-#start.off{display:none}
-#start div{max-width:520px;text-align:center}
-#start h1{margin:0;font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
-#start p{margin:10px 0 0;color:var(--s);font-size:15px;line-height:1.55}
-#start .act{justify-content:center;margin-top:20px}
-#start .act button{min-height:50px;padding:0 24px;font-size:17px}
-#msg{color:#ff9f0a!important}
-#rot{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;display:none;padding:10px 16px;border-radius:14px;font-size:15px;white-space:nowrap}
-.portrait #rot{display:block}
-</style>
 <div id="start">
   <div>
     <h1>DRG 手機儀表</h1>
-    <p>用手機的 GPS 算時速，地圖跟著你走，記錄這趟的距離、時間和最高速。手機橫放使用。</p>
+    <p>GPS 時速、跟著行駛方向轉的地圖、音樂和導航。手機橫放使用。</p>
     <p id="msg"></p>
     <div class="act">
       <button id="bgo" class="go">開始騎乘</button>
@@ -330,91 +279,177 @@ button{font:inherit;color:inherit}
     </div>
   </div>
 </div>
-<div id="rot" class="glass">把手機轉成橫的，畫面會更大</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 const KEY = 'drg-dash-v1';
-const TILE = {night: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', day: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'};
+const STYLE = {day: 'https://tiles.openfreemap.org/styles/liberty', night: 'https://tiles.openfreemap.org/styles/dark'};
+const STYLE2 = {day: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json', night: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'};
 const LIMITS = [0, 40, 50, 60, 70, 80, 100];
+const LAYOUTS = [['dashla', 'Dashla 三欄'], ['side', '時速在旁'], ['center', '時速在中'], ['full', '全地圖']];
 const THEMES = [['auto', '自動'], ['day', '白天'], ['night', '夜間']];
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+const PRESETS = [['熱門', 'sp', 'playlist/37i9dQZF1DXcBWIGoYBM5M'], ['搖滾', 'sp', 'playlist/37i9dQZF1DWXRqgorJj26U'], ['放鬆', 'sp', 'playlist/37i9dQZF1DX4sWSpwq3LiO'], ['華語', 'sp', 'playlist/37i9dQZF1DX8Uebhn9wzrS']];
+// where the arrow sits on the 1200 x 540 dash, per layout, so the speedometer never covers it
+const ARROW = {dashla: [1010, 330], side: [780, 320], center: [600, 410], full: [600, 360]};
 
-let st = {mode: 'dash', theme: 'auto', limit: 0, trip: {d: 0, t: 0, max: 0}};
-try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+let st = {layout: 'dashla', mirror: false, headingUp: true, theme: 'auto', limit: 0, cam: false, music: {name: '熱門', kind: 'sp', ref: PRESETS[0][2]}, custom: null, trip: {d: 0, t: 0, max: 0}};
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (s.mode === 'full' && !s.layout) s.layout = 'full'; Object.assign(st, s); } catch (e) {}
+if (!ARROW[st.layout]) st.layout = 'dashla';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 
-let map = null, tiles = null, me = null, track = null, tileOk = false, tileErr = 0;
-let pos = null, prev = null, lastFix = 0, target = 0, shown = 0, heading = 0, alt = null, acc = null;
-let headingUp = true, dispPos = null, dispHeading = 0;
-let follow = true, freeAt = 0, watchId = null, demoTimer = null, started = false, wake = null;
-let wxAt = 0, roadAt = 0, roadPos = null;
+let map = null, styleOk = false, styleErr = 0, fallback = false, night = true;
+let fix = null, prev = null, pos = null, lastFix = 0, target = 0, shown = 0, heading = 0, alt = null, acc = null;
+let disp = null, dispHead = 0, dispZoom = 16, follow = true, freeAt = 0;
+let watchId = null, demoTimer = null, started = false, wake = null, wxAt = 0, roadAt = 0, roadPos = null;
+let hx = 0, hy = 0, hs = 1, trackPts = [], trackAt = 0;
+let nav = null, destMarker = null, cams = [], camAt = 0;
 
 /* ---------- layout: the 1200 x 540 dash fitted to the screen ---------- */
 function layout() {
   const p = getComputedStyle($('probe'));
   const L = parseFloat(p.paddingLeft) || 0, R = parseFloat(p.paddingRight) || 0, T = parseFloat(p.paddingTop) || 0, B = parseFloat(p.paddingBottom) || 0;
   const w = innerWidth - L - R, h = innerHeight - T - B;
-  root.classList.toggle('portrait', innerHeight > innerWidth);
-  const s = Math.min(w / 1200, h / 540);
-  $('hud').style.width = '1200px'; $('hud').style.height = '540px';
-  $('hud').style.transform = `translate(${L + (w - 1200 * s) / 2}px,${T + (h - 540 * s) / 2}px) scale(${s})`;
-  if (map) map.invalidateSize();
+  hs = Math.min(w / 1200, h / 540); hx = L + (w - 1200 * hs) / 2; hy = T + (h - 540 * hs) / 2;
+  $('hud').style.transform = `translate(${hx}px,${hy}px) scale(${hs})`;
+  if (map) map.resize();
 }
 addEventListener('resize', layout);
 addEventListener('orientationchange', () => setTimeout(layout, 300));
+function applyLayout() {
+  root.classList.remove('L-dashla', 'L-side', 'L-center', 'L-full');
+  root.classList.add('L-' + st.layout);
+  root.classList.toggle('mirror', st.mirror);
+  root.classList.toggle('north', !st.headingUp);
+  $('bhead').classList.toggle('on', st.headingUp);
+}
+function arrowPx() {
+  let [x, y] = ARROW[st.layout];
+  if (st.mirror && (st.layout === 'dashla' || st.layout === 'side')) x = 1200 - x;
+  return [hx + x * hs, hy + y * hs];
+}
 
-/* ---------- map ---------- */
-const arrow = '<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="34" fill="rgba(10,132,255,.25)" stroke="#fff" stroke-width="3"/><path d="M38 10 54 58 38 47 22 58z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>';
+/* ---------- map: MapLibre draws on the phone's graphics chip, so turning with the road stays smooth ---------- */
+const emptyLine = {type: 'Feature', geometry: {type: 'LineString', coordinates: []}, properties: {}};
 function initMap() {
-  if (!window.L) return;
-  map = L.map('map', {zoomControl: false, attributionControl: true, zoomSnap: 0.5}).setView([25.0339, 121.5645], 16);
-  map.attributionControl.setPrefix(false);
-  tiles = L.tileLayer(TILE.night, {maxZoom: 19, subdomains: 'mt0 mt1 mt2 mt3'.split(' '), attribution: '© Google Maps'}).addTo(map);
-  tiles.on('tileload', () => { tileOk = true; });
-  tiles.on('tileerror', () => { tileErr++; });
-  track = L.polyline([], {color: '#4aa3ff', weight: 6, opacity: .85, lineCap: 'round', lineJoin: 'round'}).addTo(map);
-  me = L.marker([25.0339, 121.5645], {icon: L.divIcon({className: 'me', html: arrow, iconSize: [76, 76], iconAnchor: [38, 38]}), interactive: false, opacity: 0, zIndexOffset: 1000}).addTo(map);
-  // only the rider's own finger stops the map following: a drag, or a two-finger pinch or a mouse wheel
-  const free = () => { follow = false; freeAt = Date.now(); root.classList.add('free'); };
-  map.on('dragstart', free);
-  map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) free(); }, {passive: true});
-  map.getContainer().addEventListener('wheel', free, {passive: true});
-}
-const zoomFor = v => v < 25 ? 17 : v < 55 ? 16 : v < 90 ? 15 : 14.5;
-function recenter(anim) {
-  if (!map || !pos) return;
-  const z = zoomFor(target), size = map.getSize();
-  const want = layoutMode === 'side' ? L.point(size.x * .62, size.y * .58) : st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
-  const c = map.unproject(map.project(pos, z).subtract(want.subtract(size.divideBy(2))), z);
-  map.setView(c, z, {animate: anim, duration: .9, easeLinearity: .5});
-}
-$('recenter').onclick = () => { follow = true; root.classList.remove('free'); recenter(true); };
-
-/* ---------- theme, mode, settings ---------- */
-function applyTheme() {
+  if (!window.maplibregl) { root.classList.add('nomap'); return; }
   const h = new Date().getHours();
-  const night = st.theme === 'night' || (st.theme === 'auto' && (h < 6 || h >= 18));
-  root.classList.toggle('day', !night);
-  if (tiles) tiles.setUrl(night ? TILE.night : TILE.day);
+  night = st.theme === 'night' || (st.theme === 'auto' && (h < 6 || h >= 18));
+  map = new maplibregl.Map({container: 'map', style: STYLE[night ? 'night' : 'day'], center: [121.5645, 25.0339], zoom: 16, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 0, localIdeographFontFamily: '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif'});
+  map.addControl(new maplibregl.AttributionControl({compact: true}), 'bottom-right');
+  map.touchZoomRotate.disableRotation();
+  map.on('style.load', onStyle);
+  map.on('error', () => {
+    styleErr++;
+    if (!styleOk && styleErr >= 2 && !fallback) { fallback = true; map.setStyle(STYLE2[night ? 'night' : 'day']); }
+    else if (!styleOk && styleErr >= 4) root.classList.add('nomap');
+  });
+  const free = e => { if (!e.originalEvent) return; follow = false; freeAt = Date.now(); root.classList.add('free'); };
+  map.on('dragstart', free); map.on('zoomstart', free);
 }
-function applyMode() { root.classList.toggle('full', st.mode === 'full'); setTimeout(() => recenter(true), 60); }
-$('bmode').onclick = () => { st.mode = st.mode === 'dash' ? 'full' : 'dash'; applyMode(); save(); };
-$('btheme').onclick = () => { st.theme = root.classList.contains('day') ? 'night' : 'day'; applyTheme(); renderSheet(); save(); };
-$('bset').onclick = () => { renderSheet(); $('sheet').classList.add('on'); };
+function onStyle() {
+  styleOk = true; root.classList.remove('nomap');
+  const layers = map.getStyle().layers;
+  const firstSym = (layers.find(l => l.type === 'symbol') || {}).id;
+  // labels in Chinese: Taiwan's own names first
+  layers.forEach(l => {
+    if (l.type !== 'symbol' || !l.layout || !l.layout['text-field']) return;
+    const tf = JSON.stringify(l.layout['text-field']);
+    if (tf.includes('name') && !tf.includes('ref')) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name'], ['get', 'name_en']]);
+  });
+  map.addSource('track', {type: 'geojson', data: emptyLine});
+  map.addSource('route', {type: 'geojson', data: emptyLine});
+  map.addLayer({id: 'track', type: 'line', source: 'track', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#4aa3ff', 'line-width': 4, 'line-opacity': .45}}, firstSym);
+  map.addLayer({id: 'route-case', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': night ? '#0b2e66' : '#ffffff', 'line-width': 12}}, firstSym);
+  map.addLayer({id: 'route', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#2f7cf6', 'line-width': 7}}, firstSym);
+  drawTrack(true); if (nav) drawRoute();
+}
+function setTheme() {
+  const h = new Date().getHours();
+  const n = st.theme === 'night' || (st.theme === 'auto' && (h < 6 || h >= 18));
+  root.classList.toggle('day', !n);
+  if (map && n !== night) { night = n; styleOk = false; styleErr = 0; map.setStyle((fallback ? STYLE2 : STYLE)[n ? 'night' : 'day']); }
+  night = n;
+}
+function drawTrack(force) {
+  if (!map || !styleOk || (!force && Date.now() - trackAt < 2000)) return;
+  trackAt = Date.now();
+  const s = map.getSource('track'); if (s) s.setData({type: 'Feature', geometry: {type: 'LineString', coordinates: trackPts.map(p => [p[1], p[0]])}, properties: {}});
+}
+$('recenter').onclick = () => { follow = true; root.classList.remove('free'); };
+
+/* ---------- top-bar buttons and settings ---------- */
+$('bhead').onclick = () => { st.headingUp = !st.headingUp; applyLayout(); renderSheet(); save(); };
+$('blayout').onclick = () => { const i = LAYOUTS.findIndex(l => l[0] === st.layout); st.layout = LAYOUTS[(i + 1) % LAYOUTS.length][0]; applyLayout(); renderSheet(); save(); };
+$('btheme').onclick = () => { st.theme = root.classList.contains('day') ? 'night' : 'day'; setTheme(); renderSheet(); save(); };
+$('bset').onclick = () => { closeAll(); renderSheet(); $('sheet').classList.add('on'); };
 $('bclose').onclick = () => $('sheet').classList.remove('on');
+function closeAll() { ['sheet', 'search'].forEach(i => $(i).classList.remove('on')); }
+const chips = (list, cur) => list.map(([v, n]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${n}</button>`).join('');
 function renderSheet() {
-  $('climit').innerHTML = LIMITS.map(v => `<button data-v="${v}" class="${v === st.limit ? 'on' : ''}">${v ? v + ' km/h' : '關閉'}</button>`).join('');
-  $('ctheme').innerHTML = THEMES.map(([k, n]) => `<button data-v="${k}" class="${k === st.theme ? 'on' : ''}">${n}</button>`).join('');
+  $('climit').innerHTML = chips(LIMITS.map(v => [v, v ? v + ' km/h' : '關閉']), st.limit);
+  $('clayout').innerHTML = chips(LAYOUTS, st.layout);
+  $('cmirror').innerHTML = chips([[0, '地圖在右'], [1, '地圖在左']], st.mirror ? 1 : 0);
+  $('chead').innerHTML = chips([[1, '行駛方向朝上'], [0, '北方朝上']], st.headingUp ? 1 : 0);
+  $('ctheme').innerHTML = chips(THEMES, st.theme);
+  $('ccam').innerHTML = chips([[0, '關閉'], [1, '開啟']], st.cam ? 1 : 0);
   $('bdemo').textContent = demoTimer ? '停止示範' : '示範騎乘';
+  if (st.custom && !$('mlink').value) $('mlink').value = st.custom.url;
 }
-$('climit').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.limit = +b.dataset.v; $('sign').textContent = st.limit; renderSheet(); save(); };
-$('ctheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.theme = b.dataset.v; applyTheme(); renderSheet(); save(); };
-$('breset').onclick = () => { st.trip = {d: 0, t: 0, max: 0}; if (track) track.setLatLngs([]); drawTrip(); save(); };
+const pick = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); applyLayout(); renderSheet(); save(); }; };
+pick('climit', v => { st.limit = +v; $('sign').textContent = st.limit; });
+pick('clayout', v => { st.layout = v; });
+pick('cmirror', v => { st.mirror = v === '1'; });
+pick('chead', v => { st.headingUp = v === '1'; });
+pick('ctheme', v => { st.theme = v; setTheme(); });
+pick('ccam', v => { st.cam = v === '1'; cams = []; camAt = 0; });
+$('breset').onclick = () => { st.trip = {d: 0, t: 0, max: 0}; trackPts = []; drawTrack(true); drawTrip(); save(); };
 $('bdemo').onclick = () => { demoTimer ? stopDemo() : startDemo(); renderSheet(); };
+
+/* ---------- music: Spotify or YouTube Music played inside the dash ---------- */
+function parseMusic(u) {
+  u = (u || '').trim();
+  let m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);
+  if (m) return {kind: 'sp', ref: m[1] + '/' + m[2]};
+  m = u.match(/[?&]list=([A-Za-z0-9_-]+)/);
+  if (m && /youtu/.test(u)) return {kind: 'yt', ref: 'list:' + m[1]};
+  m = u.match(/(?:youtu\.be\/|[?&]v=)([A-Za-z0-9_-]{11})/);
+  if (m) return {kind: 'yt', ref: 'v:' + m[1]};
+  return null;
+}
+function renderMusic() {
+  const list = PRESETS.map(p => p[0]).concat(st.custom ? ['我的歌單'] : []);
+  $('mchips').innerHTML = list.map(n => `<button data-n="${n}" class="${n === st.music.name ? 'on' : ''}">${n}</button>`).join('');
+  const m = st.music;
+  let src = '';
+  if (m.kind === 'sp') src = `https://open.spotify.com/embed/${m.ref}?utm_source=generator&theme=0`;
+  else if (m.ref.startsWith('list:')) src = `https://www.youtube-nocookie.com/embed/videoseries?list=${m.ref.slice(5)}&playsinline=1`;
+  else src = `https://www.youtube-nocookie.com/embed/${m.ref.slice(2)}?playsinline=1`;
+  const f = $('player').querySelector('iframe');
+  if (f && f.src === src) return;
+  if (f) f.remove();
+  const el = document.createElement('iframe');
+  el.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  el.src = src;
+  $('player').appendChild(el);
+}
+$('mchips').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const n = b.dataset.n, p = PRESETS.find(x => x[0] === n);
+  st.music = p ? {name: n, kind: p[1], ref: p[2]} : {name: '我的歌單', kind: st.custom.kind, ref: st.custom.ref};
+  renderMusic(); save();
+};
+$('mapply').onclick = () => {
+  const r = parseMusic($('mlink').value);
+  if (!r) { $('mmsg').textContent = '看不懂這個連結，請貼 Spotify 或 YouTube 的歌單網址'; return; }
+  st.custom = {...r, url: $('mlink').value.trim()};
+  st.music = {name: '我的歌單', kind: r.kind, ref: r.ref};
+  $('mmsg').textContent = '已換成你的歌單';
+  renderMusic(); save();
+};
 
 /* ---------- GPS ---------- */
 const rad = d => d * Math.PI / 180;
@@ -435,7 +470,7 @@ function onPos(p) {
   if (prev) { d = dist(prev.ll, here); dt = (t - prev.t) / 1000; }
   if (c.speed != null && c.speed >= 0) v = c.speed * 3.6;
   else if (dt > 0.3) v = d / dt * 3.6;
-  if (v < 2.5 || acc > 80) v = acc > 80 ? target : 0;
+  if (acc > 80) v = target; else if (v < 2.5) v = 0;
   if (c.heading != null && !isNaN(c.heading) && v > 4) heading = c.heading;
   else if (d > 6) heading = bearing(prev.ll, here);
   if (prev && dt > 0 && dt < 10) {
@@ -444,33 +479,30 @@ function onPos(p) {
   }
   if (acc <= 25) st.trip.max = Math.max(st.trip.max, v);
   target = v; pos = here; prev = {ll: here, t}; lastFix = Date.now();
-  if (me) {
-    me.setLatLng(here);
-    const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${headingUp ? heading : heading}deg)`;
-    const pts = track.getLatLngs(), last = pts[pts.length - 1];
-    if (!last || dist([last.lat, last.lng], here) > 5) { track.addLatLng(here); if (pts.length > 6000) track.setLatLngs(pts.slice(-5000)); }
-  }
-  if (!follow && Date.now() - freeAt > 20000) { follow = true; root.classList.remove('free'); }
-  drawTrip(); drawGps();
+  fix = {ll: here, at: performance.now(), v: v / 3.6, h: heading};
+  if (!disp) { disp = here.slice(); dispHead = heading; }
+  root.classList.add('hasfix');
+  const last = trackPts[trackPts.length - 1];
+  if (!last || dist(last, here) > 5) { trackPts.push(here); if (trackPts.length > 6000) trackPts = trackPts.slice(-5000); drawTrack(); }
+  if (!follow && Date.now() - freeAt > 15000) { follow = true; root.classList.remove('free'); }
+  if (nav) updateNav();
+  if (st.cam) cameras();
+  drawTrip(); drawGps(); lockSearch();
   if (!demoTimer) { weather(here); road(here); }
 }
 function onErr(e) {
   if (e.code === 1) {
-    $('msg').textContent = '這裡拿不到位置。在 Claude 裡面開的時候，手機不會把 GPS 給頁面；用你自己的網址開，Safari 問「允許位置」時按允許，就能用了。也可以先看示範。';
+    $('msg').textContent = '這裡拿不到位置。在 Claude 裡面開的時候，手機不會把 GPS 給頁面；用你自己的網址開，Safari 問「允許位置」時按允許。也可以先看示範。';
     $('start').classList.remove('off'); started = false;
   }
   drawGps();
 }
-async function keepAwake() {
-  try { wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; }
-}
+async function keepAwake() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
 function startGps() {
-  stopDemo();
-  $('msg').textContent = '';
+  stopDemo(); $('msg').textContent = '';
   if (!navigator.geolocation) { onErr({code: 1}); return; }
-  started = true; $('start').classList.add('off');
-  keepAwake();
+  started = true; $('start').classList.add('off'); keepAwake();
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
   $('gpst').textContent = 'GPS 搜尋中…';
@@ -483,8 +515,7 @@ const ROUTE = [[25.0339, 121.5645], [25.0339, 121.5585], [25.0412, 121.5585], [2
 let dseg = 0, dfrac = 0, dv = 0, dclock = 0;
 function startDemo() {
   if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-  started = true; root.classList.add('demo'); prev = null;
-  keepAwake();
+  started = true; root.classList.add('demo'); prev = null; keepAwake();
   clearInterval(demoTimer);
   demoTimer = setInterval(() => {
     dclock++;
@@ -498,33 +529,222 @@ function startDemo() {
     onPos({coords: {latitude: ll[0], longitude: ll[1], accuracy: 5, speed: dv / 3.6, heading: bearing(a2, b2), altitude: 12 + 4 * Math.sin(dclock / 20)}, timestamp: Date.now()});
   }, 1000);
   $('wx').innerHTML = '23°<small>示範</small>';
-  $('road').textContent = '示範路線';
+  if (!nav) $('road').textContent = '示範路線';
 }
 function stopDemo() {
   if (!demoTimer) return;
   clearInterval(demoTimer); demoTimer = null; root.classList.remove('demo'); prev = null;
-  $('wx').textContent = ''; $('road').textContent = '';
+  $('wx').textContent = ''; if (!nav) $('road').textContent = '';
 }
 
-/* ---------- weather (Open-Meteo) and road name (OpenStreetMap), only on a normal web link ---------- */
+/* ---------- search: Photon, nearby first ---------- */
+let qTimer = null, qSeq = 0;
+function lockSearch() { $('search').classList.toggle('locked', target > 5 && !demoTimer); }
+$('bsearch').onclick = () => {
+  const on = !$('search').classList.contains('on');
+  closeAll();
+  if (on) { $('search').classList.add('on'); lockSearch(); if (!$('search').classList.contains('locked')) $('q').focus(); }
+};
+$('qx').onclick = () => { $('search').classList.remove('on'); $('q').blur(); };
+$('qgo').onclick = () => doSearch($('q').value);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch($('q').value); } });
+$('q').addEventListener('input', () => { clearTimeout(qTimer); const v = $('q').value; if (v.trim().length >= 2) qTimer = setTimeout(() => doSearch(v), 500); });
+const fmtDist = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+const fmtMin = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} 分鐘` : `${Math.floor(s / 3600)} 小時 ${Math.round(s / 60) % 60} 分`;
+async function doSearch(q) {
+  q = q.trim(); if (!q || $('search').classList.contains('locked')) return;
+  const seq = ++qSeq, box = $('results');
+  box.innerHTML = '<p>搜尋中…</p>';
+  try {
+    let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=12&lang=default&bbox=119.2,21.7,122.2,25.5`;
+    if (pos) url += `&lat=${pos[0].toFixed(4)}&lon=${pos[1].toFixed(4)}&location_bias_scale=0.6`;
+    const j = await (await fetch(url)).json();
+    if (seq !== qSeq) return;
+    let items = (j.features || []).map(f => {
+      const p = f.properties || {}, ll = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
+      const name = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || q;
+      const where = [p.city || p.county, p.district, p.street && p.name ? p.street : ''].filter(Boolean).join(' ');
+      return {name, where, ll, d: pos ? dist(pos, ll) : null};
+    });
+    if (pos) items.sort((a, b) => a.d - b.d);
+    box.innerHTML = '';
+    if (!items.length) { box.innerHTML = '<p>找不到，換個關鍵字試試，例如加上地區名</p>'; return; }
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.innerHTML = '<i></i><span></span><small></small>';
+      b.children[0].textContent = it.d == null ? '' : fmtDist(it.d);
+      b.children[1].textContent = it.name;
+      b.children[2].textContent = it.where;
+      b.onclick = () => { $('search').classList.remove('on'); $('q').blur(); setDest(it.ll, it.name); };
+      box.appendChild(b);
+    });
+  } catch (e) { if (seq === qSeq) box.innerHTML = '<p>搜尋失敗，檢查網路再試（在 Claude 裡面開會被擋）</p>'; }
+}
+
+/* ---------- navigation: Valhalla motorcycle routes that keep off freeways ---------- */
+function decode(s) {
+  let i = 0, la = 0, lo = 0; const out = [];
+  while (i < s.length) {
+    let b, sh = 0, r = 0;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+    la += (r & 1) ? ~(r >> 1) : (r >> 1); sh = 0; r = 0;
+    do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+    lo += (r & 1) ? ~(r >> 1) : (r >> 1);
+    out.push([la / 1e6, lo / 1e6]);
+  }
+  return out;
+}
+const TI = {
+  straight: 'M12 20V5M6.5 10.5 12 5l5.5 5.5', right: 'M7 20v-6.5A4.5 4.5 0 0 1 11.5 9H19M15 5l4 4-4 4', left: 'M17 20v-6.5A4.5 4.5 0 0 0 12.5 9H5M9 5 5 9l4 4',
+  sright: 'M9 20v-6.2L16.5 6.3M11 6h6v6', sleft: 'M15 20v-6.2L7.5 6.3M13 6H7v6', uturn: 'M8 20V9.5a4 4 0 0 1 8 0V17M12.5 13.5 16 17l3.5-3.5',
+  round: 'M12 21v-4.5M12 16.5a4.5 4.5 0 1 1 3.2-1.3M15.2 15.2V11M15.2 15.2H11', arrive: 'M6 21V4M6 4.5h11l-2.5 4 2.5 4H6'
+};
+function turnOf(t) {
+  if (t === 4 || t === 5 || t === 6) return ['arrive', '到達目的地'];
+  if ([9, 20, 23, 37].includes(t)) return ['sright', '靠右'];
+  if (t === 10) return ['right', '右轉'];
+  if (t === 11) return ['right', '大右轉'];
+  if (t === 12 || t === 13) return ['uturn', '迴轉'];
+  if (t === 14) return ['left', '大左轉'];
+  if (t === 15) return ['left', '左轉'];
+  if ([16, 21, 24, 38].includes(t)) return ['sleft', '靠左'];
+  if (t === 18) return ['sright', '走右側匝道'];
+  if (t === 19) return ['sleft', '走左側匝道'];
+  if (t === 26) return ['round', '進入圓環'];
+  if (t === 27) return ['round', '離開圓環'];
+  if (t === 25) return ['straight', '匯入'];
+  return ['straight', '直行'];
+}
+function setDest(ll, name) {
+  if (destMarker) destMarker.remove();
+  if (map) {
+    const el = document.createElement('div');
+    el.innerHTML = '<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27 32 16.5A15 15 0 0 0 2 16.5C2 27 17 43 17 43z" fill="#ff453a" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="16.5" r="5.5" fill="#fff"/></svg>';
+    destMarker = new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([ll[1], ll[0]]).addTo(map);
+  }
+  nav = {dest: ll, name, shape: [], cum: [], man: [], total: 0, time: 0, active: false, cur: -1, off: 0, at: 0, arrived: 0};
+  $('rname').textContent = name;
+  $('rinfo').textContent = pos ? '機車路線規劃中…' : '開始騎乘、拿到位置後才能算路線';
+  $('rlinks').innerHTML = `也可以用 <a href="https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=two-wheeler" target="_blank" rel="noopener">Google Maps</a> 開`;
+  $('rcard').classList.add('on');
+  if (map) { follow = false; freeAt = Date.now() + 60000; root.classList.add('free'); map.easeTo({center: [ll[1], ll[0]], zoom: 15, bearing: 0, padding: fitPad(), duration: 800}); }
+  if (pos) routeTo(pos);
+}
+async function routeTo(from) {
+  if (!nav) return;
+  nav.at = Date.now();
+  const req = {locations: [{lat: from[0], lon: from[1]}, {lat: nav.dest[0], lon: nav.dest[1]}], costing: 'motorcycle', costing_options: {motorcycle: {use_highways: 0, use_tolls: 0, use_trails: 0}}, units: 'kilometers', directions_type: 'maneuvers'};
+  try {
+    const j = await (await fetch('https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify(req)))).json();
+    const leg = j.trip && j.trip.legs && j.trip.legs[0];
+    if (!leg || !nav) throw new Error('no route');
+    nav.shape = decode(leg.shape);
+    nav.cum = [0];
+    for (let i = 1; i < nav.shape.length; i++) nav.cum.push(nav.cum[i - 1] + dist(nav.shape[i - 1], nav.shape[i]));
+    nav.total = nav.cum[nav.cum.length - 1];
+    nav.time = j.trip.summary.time;
+    nav.man = (leg.maneuvers || []).map(m => ({type: m.type, name: (m.street_names || [])[0] || '', idx: m.begin_shape_index}));
+    nav.cur = -1; nav.off = 0;
+    drawRoute();
+    $('rinfo').textContent = `${fmtDist(nav.total)} · 約 ${fmtMin(nav.time)} · 機車路線，盡量避開國道和收費路段`;
+    if (!nav.active && map) {
+      const b = nav.shape.reduce((bb, p) => bb.extend([p[1], p[0]]), new maplibregl.LngLatBounds([nav.shape[0][1], nav.shape[0][0]], [nav.shape[0][1], nav.shape[0][0]]));
+      map.fitBounds(b, {padding: fitPad(), bearing: 0, duration: 800});
+    }
+    if (nav.active) updateNav();
+  } catch (e) { if (nav) $('rinfo').textContent = '路線規劃失敗，檢查網路再試（在 Claude 裡面開會被擋）'; }
+}
+// keep the whole route inside the part of the map the dash leaves open, clear of the destination card
+function fitPad() {
+  const W = innerWidth, H = innerHeight, card = Math.min(420, W * .52) + 28, m = st.mirror;
+  const p = {dashla: {a: W * .6, b: 40}, side: {a: Math.max(W * .3, card), b: 40}, center: {a: card, b: 40}, full: {a: card, b: 40}}[st.layout];
+  const top = st.layout === 'center' ? H * .5 : 80;
+  return m ? {left: p.b, right: p.a, top, bottom: 50} : {left: p.a, right: p.b, top, bottom: 50};
+}
+function drawRoute() {
+  if (!map || !styleOk || !map.getSource('route')) return;
+  map.getSource('route').setData(nav && nav.shape.length ? {type: 'Feature', geometry: {type: 'LineString', coordinates: nav.shape.map(p => [p[1], p[0]])}, properties: {}} : emptyLine);
+}
+function clearNav() {
+  nav = null; if (destMarker) destMarker.remove(); destMarker = null;
+  drawRoute(); $('rcard').classList.remove('on'); root.classList.remove('nav');
+  $('road').textContent = demoTimer ? '示範路線' : ''; roadAt = 0; drawTrip();
+}
+$('rclear').onclick = clearNav;
+$('rgo').onclick = () => {
+  if (!nav) return;
+  if (!nav.shape.length) { if (pos) routeTo(pos); return; }
+  nav.active = true; $('rcard').classList.remove('on'); root.classList.add('nav');
+  follow = true; root.classList.remove('free'); updateNav();
+};
+function nearest(p) {
+  const s = nav.shape, n = s.length; if (n < 2) return null;
+  const k = Math.cos(rad(p[0])) * 111320, from = nav.cur < 0 ? 0 : Math.max(0, nav.cur - 30), to = nav.cur < 0 ? n - 1 : Math.min(n - 1, nav.cur + 400);
+  let best = null;
+  for (let i = from; i < to; i++) {
+    const ax = (s[i][1] - p[1]) * k, ay = (s[i][0] - p[0]) * 110540, bx = (s[i + 1][1] - p[1]) * k, by = (s[i + 1][0] - p[0]) * 110540;
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    const u = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+    const d = Math.hypot(ax + u * dx, ay + u * dy);
+    if (!best || d < best.d) best = {i, d, along: nav.cum[i] + u * (nav.cum[i + 1] - nav.cum[i])};
+  }
+  return best;
+}
+function updateNav() {
+  if (!nav || !nav.active || !pos || nav.shape.length < 2) { drawTrip(); return; }
+  if (dist(pos, nav.dest) < 30) {
+    if (!nav.arrived) { nav.arrived = Date.now(); }
+    showTurn('arrive', '已到達', nav.name);
+    $('road').textContent = '已到達目的地';
+    if (Date.now() - nav.arrived > 8000) clearNav();
+    return;
+  }
+  const nr = nearest(pos); if (!nr || !nav.man.length) return;
+  nav.cur = nr.i;
+  nav.off = nr.d > 60 ? nav.off + 1 : 0;
+  if (nav.off >= 3 && Date.now() - nav.at > 20000) { $('road').textContent = '重新規劃路線…'; routeTo(pos); return; }
+  const next = nav.man.find(m => m.idx > nr.i && m.type !== 1 && m.type !== 2 && m.type !== 3) || nav.man[nav.man.length - 1];
+  const toNext = Math.max(0, nav.cum[Math.min(next.idx, nav.cum.length - 1)] - nr.along);
+  const [icon, label] = turnOf(next.type);
+  showTurn(icon, fmtDist(toNext), label + (next.name ? ' · ' + next.name : ''));
+  const remain = Math.max(0, nav.total - nr.along), secs = nav.total ? nav.time * remain / nav.total : 0;
+  const eta = new Date(Date.now() + secs * 1000);
+  $('road').textContent = `${eta.getHours()}:${String(eta.getMinutes()).padStart(2, '0')} 到達 · 剩 ${fmtDist(remain)} · ${fmtMin(secs)}`;
+}
+function showTurn(icon, big, sub) {
+  $('cicon').innerHTML = `<path d="${TI[icon]}"/>`;
+  $('cicon').style.transform = 'none';
+  const m = big.match(/^([\d.]+)\s*(m|km)$/);
+  if (m) { $('ctitle').innerHTML = '<span></span><small></small>'; $('ctitle').children[0].textContent = m[1]; $('ctitle').children[1].textContent = m[2]; }
+  else $('ctitle').textContent = big;
+  $('csub').textContent = sub;
+}
+
+/* ---------- optional OpenStreetMap speed cameras (only for reference) ---------- */
+async function cameras() {
+  if (!pos || Date.now() - camAt < 120000) return; camAt = Date.now();
+  try {
+    const q = `[out:json][timeout:15];node["highway"="speed_camera"](around:3000,${pos[0]},${pos[1]});out;`;
+    const j = await (await fetch('https://overpass-api.de/api/interpreter', {method: 'POST', body: 'data=' + encodeURIComponent(q)})).json();
+    cams = (j.elements || []).map(e => [e.lat, e.lon]);
+  } catch (e) {}
+}
+
+/* ---------- weather (Open-Meteo) and road name (OpenStreetMap) ---------- */
 const WMO = c => c === 0 ? '晴' : c <= 2 ? '晴時多雲' : c === 3 ? '陰' : c <= 48 ? '霧' : c <= 67 ? '雨' : c <= 77 ? '雪' : c <= 82 ? '陣雨' : '雷雨';
 async function weather(ll) {
-  if (Date.now() - wxAt < 15 * 60000) return;
-  wxAt = Date.now();
+  if (Date.now() - wxAt < 15 * 60000) return; wxAt = Date.now();
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}&current=temperature_2m,weather_code`);
-    const j = await r.json(), c = j.current;
-    $('wx').innerHTML = `${Math.round(c.temperature_2m)}°<small></small>`;
-    $('wx').lastChild.textContent = WMO(c.weather_code);
+    const c = (await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}&current=temperature_2m,weather_code`)).json()).current;
+    $('wx').innerHTML = `${Math.round(c.temperature_2m)}°<small></small>`; $('wx').lastChild.textContent = WMO(c.weather_code);
   } catch (e) {}
 }
 async function road(ll) {
-  if (Date.now() - roadAt < 30000 || (roadPos && dist(roadPos, ll) < 150)) return;
+  if ((nav && nav.active) || Date.now() - roadAt < 30000 || (roadPos && dist(roadPos, ll) < 150)) return;
   roadAt = Date.now(); roadPos = ll;
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=zh-TW&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`);
-    const a = (await r.json()).address || {};
-    $('road').textContent = a.road || a.neighbourhood || a.suburb || a.city_district || '';
+    const a = (await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=zh-TW&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`)).json()).address || {};
+    if (!(nav && nav.active)) $('road').textContent = a.road || a.neighbourhood || a.suburb || a.city_district || '';
   } catch (e) {}
 }
 
@@ -532,14 +752,12 @@ async function road(ll) {
 const hm = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 function drawTrip() {
   const km = (st.trip.d / 1000).toFixed(1), tm = hm(st.trip.t);
-  $('tdist').firstChild.textContent = km; $('mdist').textContent = km; $('bdist').textContent = km;
-  $('ttime').textContent = tm; $('mtime').textContent = tm;
-  $('tavg').textContent = st.trip.t > 30 ? Math.round(st.trip.d / st.trip.t * 3.6) : 0;
-  $('tmax').textContent = Math.round(st.trip.max);
-  $('talt').textContent = alt == null ? '--' : Math.round(alt);
-  $('hdir').textContent = pos ? DIRS[Math.round(heading / 45) % 8] : '--';
-  $('hsub').textContent = pos ? `${Math.round(heading)}°` + (alt == null ? '' : ` · 海拔 ${Math.round(alt)} m`) : '等待 GPS';
-  $('harrow').style.transform = `rotate(${heading}deg)`;
+  $('mdist').textContent = km; $('bdist').textContent = km; $('mtime').textContent = tm;
+  if (nav && nav.active) return;
+  $('cicon').innerHTML = '<path d="M12 3 18.5 20 12 16.2 5.5 20z" fill="#fff" stroke="none"/>';
+  $('cicon').style.transform = `rotate(${heading}deg)`;
+  $('ctitle').textContent = pos ? DIRS[Math.round(heading / 45) % 8] : '--';
+  $('csub').textContent = pos ? `${Math.round(heading)}°` + (alt == null ? '' : ` · 海拔 ${Math.round(alt)} m`) : '等待 GPS';
 }
 function drawGps() {
   const g = $('gps'), age = Date.now() - lastFix;
@@ -548,32 +766,43 @@ function drawGps() {
   if (!lastFix || age > 6000) { $('gpst').textContent = lastFix ? 'GPS 訊號中斷' : 'GPS 搜尋中…'; root.classList.toggle('stale', !!lastFix); return; }
   root.classList.remove('stale');
   g.className = acc <= 20 ? 'ok' : 'weak';
-  $('gpst').innerHTML = (demoTimer ? '示範 GPS' : acc <= 20 ? 'GPS 良好' : 'GPS 偏弱') + ` <small></small>`;
+  $('gpst').innerHTML = (demoTimer ? '示範 GPS' : acc <= 20 ? 'GPS 良好' : 'GPS 偏弱') + ' <small></small>';
   $('gpst').lastChild.textContent = `±${Math.round(acc)} m`;
 }
-function frame() {
+const zoomFor = v => v < 20 ? 17 : v < 45 ? 16.4 : v < 70 ? 15.8 : 15.2;
+let lastCam = '';
+function frame(now) {
   shown += (target - shown) * .18;
   if (Math.abs(target - shown) < .3) shown = target;
   const txt = lastFix ? String(Math.round(shown)) : '--';
   $('spd').textContent = txt; $('spd2').textContent = txt;
   $('arcv').setAttribute('stroke-dasharray', `${(Math.min(shown, 160) / 160 * 933).toFixed(1)} 1244`);
+  // alerts: own speed limit first, then optional speed cameras
   const over = st.limit > 0 && target > st.limit;
+  const cam = !over && st.cam && pos && cams.length ? Math.min(...cams.map(c => dist(pos, c))) : 1e9;
   root.classList.toggle('alert', over);
-  if (over) $('aspd').firstChild.textContent = Math.round(target);
-
-  /* smooth map: interpolate heading + position every frame, arrow locked */
-  if (map && pos && follow) {
-    if (dispPos == null) { dispPos = pos.slice(); dispHeading = heading; }
-    dispPos[0] += (pos[0] - dispPos[0]) * .12;
-    dispPos[1] += (pos[1] - dispPos[1]) * .12;
-    let dh = ((heading - dispHeading + 540) % 360) - 180;
-    dispHeading = (dispHeading + dh * .08 + 360) % 360;
-    $('map').style.transform = headingUp ? `rotate(${-dispHeading}deg)` : 'rotate(0deg)';
-    $('lockedarrow').firstChild.style.transform = headingUp ? 'rotate(0deg)' : `rotate(${dispHeading}deg)`;
-    const z = zoomFor(target), size = map.getSize();
-    const want = layoutMode === 'side' ? L.point(size.x * .62, size.y * .58) : st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
-    const c = map.unproject(map.project(dispPos, z).subtract(want.subtract(size.divideBy(2))), z);
-    if (!map._lastC || Math.abs(map._lastC.lat-c.lat)>0.00002 || Math.abs(map._lastC.lng-c.lng)>0.00002 || map.getZoom()!==z) { map.setView(c, z, {animate: false}); map._lastC=c; }
+  root.classList.toggle('alerting', over || cam < 500);
+  if (over) { $('sign').textContent = st.limit; $('atitle').textContent = '超過設定的速限'; $('aval').firstChild.textContent = Math.round(target); $('aval').lastChild.textContent = 'km/h'; }
+  else if (cam < 500) { $('sign').innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-2.5h5L16 7"/></svg>'; $('atitle').textContent = '前方測速點（僅供參考）'; $('aval').firstChild.textContent = Math.round(cam); $('aval').lastChild.textContent = 'm'; }
+  // smooth map: predict between GPS fixes, ease position, heading and zoom every frame
+  if (fix && disp) {
+    const dt = Math.min(1.2, (now - fix.at) / 1000), m = fix.v * dt, hr = rad(fix.h);
+    const pred = [fix.ll[0] + m * Math.cos(hr) / 110540, fix.ll[1] + m * Math.sin(hr) / (111320 * Math.cos(rad(fix.ll[0])))];
+    disp[0] += (pred[0] - disp[0]) * .2; disp[1] += (pred[1] - disp[1]) * .2;
+    dispHead = (dispHead + (((heading - dispHead + 540) % 360) - 180) * .08 + 360) % 360;
+    dispZoom += (zoomFor(target) - dispZoom) * .04;
+    if (map) {
+      if (follow) {
+        const [ax, ay] = arrowPx(), W = innerWidth, H = innerHeight;
+        const pad = {left: Math.max(0, 2 * ax - W), right: Math.max(0, W - 2 * ax), top: Math.max(0, 2 * ay - H), bottom: Math.max(0, H - 2 * ay)};
+        const b = st.headingUp ? dispHead : 0;
+        const key = disp[0].toFixed(7) + disp[1].toFixed(7) + b.toFixed(1) + dispZoom.toFixed(3) + ax.toFixed(0) + ay.toFixed(0);
+        if (key !== lastCam) { lastCam = key; map.jumpTo({center: [disp[1], disp[0]], zoom: dispZoom, bearing: b, padding: pad}); }
+      }
+      const p = map.project([disp[1], disp[0]]);
+      $('me').style.transform = `translate(${p.x - 33}px,${p.y - 33}px) rotate(${dispHead - map.getBearing()}deg)`;
+      $('compn').style.transform = `rotate(${-map.getBearing()}deg)`;
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -582,159 +811,21 @@ function tick() {
   $('clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   drawGps();
   if (d.getSeconds() % 10 === 0) save();
-  if (d.getSeconds() === 0) applyTheme();
+  if (d.getSeconds() === 0) setTheme();
 }
-
-
-/* ---------- search destination + route (like Google/Apple Maps) ---------- */
-let destMarker=null, routeLine=null, dest=null;
-function fmtDist(m){return m<1000?Math.round(m)+' 公尺':(m/1000).toFixed(1)+' 公里';}
-function fmtTime(sec){const m=Math.round(sec/60);return m<60?m+' 分鐘':Math.floor(m/60)+' 小時 '+(m%60)+' 分';}
-async function setDest(lat,lon,name){
-  dest={lat,lon,name};
-  if(destMarker)destMarker.remove();
-  destMarker=L.marker([lat,lon]).addTo(map).bindPopup(name).openPopup();
-  const info=$('routeinfo'); info.style.display='block';
-  info.innerHTML='<b>'+name+'</b><div class="sub">路線規劃中…</div>';
-  let distTxt='',timeTxt='';
-  if(pos){
-    try{
-      const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+pos[1]+','+pos[0]+';'+lon+','+lat+'?overview=full&geometries=geojson&steps=true');
-      const j=await r.json();
-      if(j.routes&&j.routes[0]){
-        const rt=j.routes[0];
-        if(routeLine)routeLine.remove();
-        routeLine=L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a73e8',weight:7,opacity:.9}).addTo(map);
-        map.fitBounds(routeLine.getBounds(),{padding:[60,60]});
-        distTxt=fmtDist(rt.distance); timeTxt=fmtTime(rt.duration); routeSteps=(rt.legs&&rt.legs[0]&&rt.legs[0].steps)||[]; routeTotal=rt.distance; showNextTurn();
-      }
-    }catch(e){}
-  }
-  if(!distTxt){map.setView([lat,lon],16);}
-  const g='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'&travelmode=driving';
-  const a='https://maps.apple.com/?daddr='+lat+','+lon+'&dirflg=d';
-  info.innerHTML='<b>'+name+'</b><div class="sub">'+(distTxt?('距離 '+distTxt+' · 約 '+timeTxt):'允許定位後可算距離')+'</div>'
-    +'<div class="btns"><button class="g" id="startnav">▶ 開始導航</button>'
-    +'<button class="x" id="clearroute">清除</button></div>'
-    +'<div class="sub" style="margin-top:8px">也可以用 <a href="'+g+'" target="_blank" rel="noopener" style="color:#8ab4ff">Google Maps</a> 或 <a href="'+a+'" target="_blank" rel="noopener" style="color:#8ab4ff">Apple 地圖</a> 開</div>';
-  $('startnav').onclick=()=>{follow=true;root.classList.remove('free');info.style.display='none';showNextTurn();};
-  $('clearroute').onclick=()=>{if(destMarker)destMarker.remove();if(routeLine)routeLine.remove();dest=null;routeSteps=[];$('nextturn').style.display='none';$('dashbar').style.display='none';info.style.display='none';};
-}
-async function doSearch(){
-  const q=$('q').value.trim(); if(!q)return;
-  const box=$('results'); box.style.display='block';
-  box.innerHTML='<button>搜尋中…</button>';
-  try{
-    let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q);
-    if(pos)url+='&viewbox='+(pos[1]-0.25)+','+(pos[0]+0.25)+','+(pos[1]+0.25)+','+(pos[0]-0.25)+'&bounded=1';
-    const r=await fetch(url); let j=await r.json();
-    if(!j.length&&pos){const r2=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q));j=await r2.json();}
-    if(!j.length){box.innerHTML='<button>找不到，換個關鍵字試試</button>';return;}
-    if(pos)j.sort((a,b)=>dist(pos,[+a.lat,+a.lon])-dist(pos,[+b.lat,+b.lon]));
-    box.innerHTML='';
-    j.forEach(it=>{
-      const b=document.createElement('button');
-      const nm=it.name||it.display_name.split(',')[0];
-      b.innerHTML='📍 '+nm+(pos?' · '+fmtDist(dist(pos,[+it.lat,+it.lon])):'')+'<small>'+it.display_name+'</small>';
-      b.onclick=()=>{box.style.display='none';$('search').classList.remove('open');$('q').blur();setDest(parseFloat(it.lat),parseFloat(it.lon),nm);};
-      box.appendChild(b);
-    });
-  }catch(e){box.innerHTML='<button>搜尋失敗，檢查網路再試</button>';}
-}
-function initSearch(){
-  document.body.appendChild($('routeinfo'));
-  $('bsearch').onclick=()=>{const el=$('search');el.classList.toggle('open');if(el.classList.contains('open'))$('q').focus();};
-  const hb=$('bheading');
-  hb.onclick=()=>{headingUp=!headingUp;hb.textContent=headingUp?'🧭':'⬆️';hb.title=headingUp?'行駛方向朝上':'北方朝上';$('map').style.transform=headingUp?`rotate(${-heading}deg)`:'rotate(0deg)';};
-  $('qbtn').onclick=doSearch;
-  $('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
-  if(map)map.on('contextmenu',e=>setDest(e.latlng.lat,e.latlng.lng,'地圖上選的位置'));
-}
-
-
-/* ---------- Dashla-like: next turn, ETA, battery, speed cameras ---------- */
-let routeSteps=[], routeTotal=0, camList=[], camAt=0;
-const TURN={left:'⬅️ 左轉',right:'➡️ 右轉','slight left':'↖️ 稍向左','slight right':'↗️ 稍向右','sharp left':'⬅️ 大左轉','sharp right':'➡️ 大右轉',straight:'⬆️ 直行',uturn:'↩️ 迴轉'};
-function showNextTurn(){
-  const el=$('nextturn');
-  if(!dest||!routeSteps.length||!pos){el.style.display='none';return;}
-  let best=null,bd=1e12;
-  routeSteps.forEach(st=>{const d=dist(pos,[st.location[1],st.location[0]]);if(d<bd){bd=d;best=st;}});
-  const idx=routeSteps.indexOf(best);
-  const nxt=routeSteps[Math.min(idx+1,routeSteps.length-1)];
-  const m=nxt.maneuver||{};
-  const label=TURN[m.modifier]||(m.type==='arrive'?'🏁 到達目的地':'⬆️ 直行');
-  el.style.display='block';
-  el.innerHTML='<span class="arrow">'+label.split(' ')[0]+'</span> <b>'+label.split(' ').slice(1).join(' ')+'</b>'
-    +'<div class="sub">'+fmtDist(bd)+' 後 · '+(nxt.name||'繼續直行')+'</div>';
-  const remain=routeSteps.slice(idx).reduce((a,st)=>a+(st.distance||0),0);
-  const eta=new Date(Date.now()+remain/1000/28*3600*1000);
-  $('eta').textContent='🏁 '+eta.getHours()+':'+String(eta.getMinutes()).padStart(2,'0')+' 到 · 剩 '+fmtDist(remain);
-  $('dashbar').style.display='flex';
-}
-async function checkCameras(){
-  if(!pos||Date.now()-camAt<120000)return; camAt=Date.now();
-  try{
-    const q='[out:json];node["highway"="speed_camera"](around:3000,'+pos[0]+','+pos[1]+');out;';
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
-    const j=await r.json();
-    camList=(j.elements||[]).map(e=>[e.lat,e.lon]);
-  }catch(e){}
-}
-function camWarn(){
-  const el=$('camalert');
-  if(!pos||!camList.length){el.style.display='none';return;}
-  const d=Math.min(...camList.map(c=>dist(pos,c)));
-  if(d<600){el.style.display='block';el.textContent='📸 前方 '+Math.round(d)+' 公尺有測速照相';}
-  else el.style.display='none';
-}
-if(navigator.getBattery)navigator.getBattery().then(b=>{
-  const upd=()=>{$('phonebatt').textContent='🔋 '+Math.round(b.level*100)+'%';};
-  upd();b.addEventListener('levelchange',upd);
-});
-setInterval(()=>{showNextTurn();checkCameras();camWarn();},4000);
-
-
-/* ---------- layout switch: speed center / side / full map ---------- */
-let layoutMode='dashla';
-function applyLayout(){
-  root.classList.toggle('side',layoutMode==='side');
-  root.classList.toggle('full',layoutMode==='full');
-  root.classList.toggle('dashla',layoutMode==='dashla');
-  st.mode=layoutMode==='full'?'full':'dash';
-  setTimeout(()=>recenter(true),80);
-}
-$('blayout').onclick=()=>{
-  layoutMode=layoutMode==='dashla'?'side':layoutMode==='side'?'center':layoutMode==='center'?'full':'dashla';
-  applyLayout();
-};
-
-
-/* ---------- music player panel ---------- */
-$('bmusic').onclick=()=>$('musicpanel').classList.toggle('open');
-document.querySelectorAll('#musicpanel [data-pl]').forEach(b=>{
-  b.onclick=()=>{$('musicframe').src='https://open.spotify.com/embed/playlist/'+b.dataset.pl+'?utm_source=generator&theme=0';};
-});
-$('musicgo').onclick=()=>{
-  const v=$('musiclink').value.trim();
-  const m=v.match(/spotify\.com\/(playlist|album|track)\/([A-Za-z0-9]+)/);
-  if(m)$('musicframe').src='https://open.spotify.com/embed/'+m[1]+'/'+m[2]+'?utm_source=generator&theme=0';
-  else if(v)$('musiclink').value='';$('musiclink').placeholder='請貼 Spotify 連結';
-};
+if (navigator.getBattery) navigator.getBattery().then(b => {
+  const upd = () => { $('batt').style.display = 'block'; $('batt').innerHTML = `${Math.round(b.level * 100)}%<small> 電量</small>`; };
+  upd(); b.addEventListener('levelchange', upd);
+}).catch(() => {});
 
 /* ---------- start ---------- */
 function boot(saved) {
   if (saved && saved.trip) st.trip = saved.trip;
-  initMap();
-  initSearch();
-  root.classList.add('dashla');
-  layout();
-  applyTheme(); applyMode();
+  applyLayout(); layout(); setTheme(); initMap();
   $('sign').textContent = st.limit;
-  drawTrip(); tick();
+  renderMusic(); drawTrip(); tick();
   setInterval(tick, 1000);
   requestAnimationFrame(frame);
-  setTimeout(() => { if (!tileOk && tileErr) $('road').textContent = '這裡載不到地圖底圖，用自己的網址開就會有'; }, 4000);
 }
 window.claude?.hot?.snapshot?.(() => ({trip: st.trip}));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});

@@ -125,6 +125,14 @@ button{font:inherit;color:inherit}
     <button id="musicgo">播放</button>
   </div>
 </div>
+
+<style>
+#lockedarrow{position:fixed;left:78%;top:58%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45));transition:left .5s ease}
+.side #lockedarrow{left:62%}
+.full #lockedarrow{left:50%;top:64%}
+#map{transition:none!important}
+</style>
+<div id="lockedarrow"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="38" fill="rgba(10,132,255,.22)" stroke="#fff" stroke-width="3"/><path d="M42 12 60 64 42 52 24 64z" fill="#0a84ff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg></div>
 <button id="bsearch" aria-label="搜尋目的地">🔍</button>
 <div id="search">
   <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
@@ -323,7 +331,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 
 let map = null, tiles = null, me = null, track = null, tileOk = false, tileErr = 0;
 let pos = null, prev = null, lastFix = 0, target = 0, shown = 0, heading = 0, alt = null, acc = null;
-let headingUp = true;
+let headingUp = true, dispPos = null, dispHeading = 0;
 let follow = true, freeAt = 0, watchId = null, demoTimer = null, started = false, wake = null;
 let wxAt = 0, roadAt = 0, roadPos = null;
 
@@ -351,7 +359,7 @@ function initMap() {
   tiles.on('tileload', () => { tileOk = true; });
   tiles.on('tileerror', () => { tileErr++; });
   track = L.polyline([], {color: '#4aa3ff', weight: 6, opacity: .85, lineCap: 'round', lineJoin: 'round'}).addTo(map);
-  me = L.marker([25.0339, 121.5645], {icon: L.divIcon({className: 'me', html: arrow, iconSize: [76, 76], iconAnchor: [38, 38]}), interactive: false, zIndexOffset: 1000}).addTo(map);
+  me = L.marker([25.0339, 121.5645], {icon: L.divIcon({className: 'me', html: arrow, iconSize: [76, 76], iconAnchor: [38, 38]}), interactive: false, opacity: 0, zIndexOffset: 1000}).addTo(map);
   // only the rider's own finger stops the map following: a drag, or a two-finger pinch or a mouse wheel
   const free = () => { follow = false; freeAt = Date.now(); root.classList.add('free'); };
   map.on('dragstart', free);
@@ -421,12 +429,10 @@ function onPos(p) {
   if (me) {
     me.setLatLng(here);
     const el = me.getElement(); if (el) el.firstChild.style.transform = `rotate(${headingUp ? heading : heading}deg)`;
-    $('map').style.transform = headingUp ? `rotate(${-heading}deg)` : 'rotate(0deg)';
     const pts = track.getLatLngs(), last = pts[pts.length - 1];
     if (!last || dist([last.lat, last.lng], here) > 5) { track.addLatLng(here); if (pts.length > 6000) track.setLatLngs(pts.slice(-5000)); }
   }
   if (!follow && Date.now() - freeAt > 20000) { follow = true; root.classList.remove('free'); }
-  if (follow) recenter(true);
   drawTrip(); drawGps();
   if (!demoTimer) { weather(here); road(here); }
 }
@@ -536,6 +542,21 @@ function frame() {
   const over = st.limit > 0 && target > st.limit;
   root.classList.toggle('alert', over);
   if (over) $('aspd').firstChild.textContent = Math.round(target);
+
+  /* smooth map: interpolate heading + position every frame, arrow locked */
+  if (map && pos && follow) {
+    if (dispPos == null) { dispPos = pos.slice(); dispHeading = heading; }
+    dispPos[0] += (pos[0] - dispPos[0]) * .12;
+    dispPos[1] += (pos[1] - dispPos[1]) * .12;
+    let dh = ((heading - dispHeading + 540) % 360) - 180;
+    dispHeading = (dispHeading + dh * .08 + 360) % 360;
+    $('map').style.transform = headingUp ? `rotate(${-dispHeading}deg)` : 'rotate(0deg)';
+    $('lockedarrow').firstChild.style.transform = headingUp ? 'rotate(0deg)' : `rotate(${dispHeading}deg)`;
+    const z = zoomFor(target), size = map.getSize();
+    const want = layoutMode === 'side' ? L.point(size.x * .62, size.y * .58) : st.mode === 'dash' ? L.point(size.x * .78, size.y * .58) : L.point(size.x * .5, size.y * .64);
+    const c = map.unproject(map.project(dispPos, z).subtract(want.subtract(size.divideBy(2))), z);
+    map.setView(c, z, {animate: false});
+  }
   requestAnimationFrame(frame);
 }
 function tick() {
@@ -655,7 +676,7 @@ setInterval(()=>{showNextTurn();checkCameras();camWarn();},4000);
 
 
 /* ---------- layout switch: speed center / side / full map ---------- */
-let layoutMode='center';
+let layoutMode='side';
 function applyLayout(){
   root.classList.toggle('side',layoutMode==='side');
   root.classList.toggle('full',layoutMode==='full');
@@ -685,6 +706,7 @@ function boot(saved) {
   if (saved && saved.trip) st.trip = saved.trip;
   initMap();
   initSearch();
+  root.classList.add('side');
   layout();
   applyTheme(); applyMode();
   $('sign').textContent = st.limit;

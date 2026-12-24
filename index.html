@@ -41,6 +41,29 @@ button{font:inherit;color:inherit}
 <div id="map"></div>
 <div id="fade"></div><div id="topshade"></div><div id="botshade"></div>
 <div id="probe"></div>
+<style>
+#search{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);width:min(520px,92vw);z-index:1200;font-family:inherit}
+#searchbar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.96);border-radius:999px;padding:8px 8px 8px 18px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#searchbar input{flex:1;border:0;outline:0;font-size:17px;background:transparent;color:#111;min-width:0}
+#searchbar button{border:0;border-radius:999px;background:#1a73e8;color:#fff;font-size:15px;font-weight:700;padding:10px 18px;cursor:pointer}
+#results{margin-top:8px;background:rgba(255,255,255,.97);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);display:none}
+#results button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:13px 18px;font-size:16px;color:#111;cursor:pointer;border-bottom:1px solid #eee}
+#results button small{display:block;color:#666;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#routeinfo{margin-top:8px;background:rgba(17,17,17,.92);color:#fff;border-radius:18px;padding:14px 18px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#routeinfo b{font-size:19px}
+#routeinfo .sub{color:#bbb;font-size:14px;margin-top:2px}
+#routeinfo .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#routeinfo .btns a,#routeinfo .btns button{border:0;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
+#routeinfo .g{background:#1a73e8;color:#fff}
+#routeinfo .a{background:#fff;color:#111}
+#routeinfo .x{background:#333;color:#fff}
+</style>
+<div id="search">
+  <div id="searchbar"><span>🔍</span><input id="q" type="search" placeholder="搜尋要去的地方，例如：高雄車站" enterkeyhint="search"><button id="qbtn">搜尋</button></div>
+  <div id="results"></div>
+  <div id="routeinfo"></div>
+</div>
+
 
 <style>
 #hud{position:fixed;left:0;top:0;width:1200px;height:540px;transform-origin:0 0;pointer-events:none}
@@ -451,10 +474,71 @@ function tick() {
   if (d.getSeconds() === 0) applyTheme();
 }
 
+
+/* ---------- search destination + route (like Google/Apple Maps) ---------- */
+let destMarker=null, routeLine=null, dest=null;
+function fmtDist(m){return m<1000?Math.round(m)+' 公尺':(m/1000).toFixed(1)+' 公里';}
+function fmtTime(sec){const m=Math.round(sec/60);return m<60?m+' 分鐘':Math.floor(m/60)+' 小時 '+(m%60)+' 分';}
+async function setDest(lat,lon,name){
+  dest={lat,lon,name};
+  if(destMarker)destMarker.remove();
+  destMarker=L.marker([lat,lon]).addTo(map).bindPopup(name).openPopup();
+  follow=false; root.classList.add('free');
+  const info=$('routeinfo'); info.style.display='block';
+  info.innerHTML='<b>'+name+'</b><div class="sub">路線規劃中…</div>';
+  let distTxt='',timeTxt='';
+  if(pos){
+    try{
+      const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+pos[1]+','+pos[0]+';'+lon+','+lat+'?overview=full&geometries=geojson');
+      const j=await r.json();
+      if(j.routes&&j.routes[0]){
+        const rt=j.routes[0];
+        if(routeLine)routeLine.remove();
+        routeLine=L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a73e8',weight:7,opacity:.9}).addTo(map);
+        map.fitBounds(routeLine.getBounds(),{padding:[60,60]});
+        distTxt=fmtDist(rt.distance); timeTxt=fmtTime(rt.duration);
+      }
+    }catch(e){}
+  }
+  if(!distTxt){map.setView([lat,lon],16);}
+  const g='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon+'&travelmode=driving';
+  const a='https://maps.apple.com/?daddr='+lat+','+lon+'&dirflg=d';
+  info.innerHTML='<b>'+name+'</b><div class="sub">'+(distTxt?('距離 '+distTxt+' · 約 '+timeTxt):'允許定位後可算距離')+'</div>'
+    +'<div class="btns"><a class="g" href="'+g+'" target="_blank" rel="noopener">Google Maps 導航</a>'
+    +'<a class="a" href="'+a+'" target="_blank" rel="noopener">Apple 地圖導航</a>'
+    +'<button class="x" id="clearroute">清除</button></div>';
+  $('clearroute').onclick=()=>{if(destMarker)destMarker.remove();if(routeLine)routeLine.remove();dest=null;info.style.display='none';};
+}
+async function doSearch(){
+  const q=$('q').value.trim(); if(!q)return;
+  const box=$('results'); box.style.display='block';
+  box.innerHTML='<button>搜尋中…</button>';
+  try{
+    let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q);
+    if(pos)url+='&viewbox='+(pos[1]-0.5)+','+(pos[0]+0.5)+','+(pos[1]+0.5)+','+(pos[0]-0.5);
+    const r=await fetch(url); const j=await r.json();
+    if(!j.length){box.innerHTML='<button>找不到，換個關鍵字試試</button>';return;}
+    box.innerHTML='';
+    j.forEach(it=>{
+      const b=document.createElement('button');
+      const nm=it.name||it.display_name.split(',')[0];
+      b.innerHTML='📍 '+nm+'<small>'+it.display_name+'</small>';
+      b.onclick=()=>{box.style.display='none';$('q').blur();setDest(parseFloat(it.lat),parseFloat(it.lon),nm);};
+      box.appendChild(b);
+    });
+  }catch(e){box.innerHTML='<button>搜尋失敗，檢查網路再試</button>';}
+}
+function initSearch(){
+  $('qbtn').onclick=doSearch;
+  $('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+  if(map)map.on('contextmenu',e=>setDest(e.latlng.lat,e.latlng.lng,'地圖上選的位置'));
+}
+
 /* ---------- start ---------- */
 function boot(saved) {
   if (saved && saved.trip) st.trip = saved.trip;
   initMap();
+  initSearch();
   layout();
   applyTheme(); applyMode();
   $('sign').textContent = st.limit;

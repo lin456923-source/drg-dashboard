@@ -353,7 +353,9 @@ function initMap() {
 function onStyle() {
   styleOk = true; root.classList.remove('nomap');
   const layers = map.getStyle().layers;
-  const firstSym = (layers.find(l => l.type === 'symbol') || {}).id;
+  // why: some styles put a label layer before the roads; adding the route before the FIRST label hid it under the road layers
+  let lastShape = -1; layers.forEach((l, i) => { if (l.type !== 'symbol') lastShape = i; });
+  const firstSym = (layers.slice(lastShape + 1).find(l => l.type === 'symbol') || {}).id;
   // labels in Chinese: Taiwan's own names first
   layers.forEach(l => {
     if (l.type !== 'symbol' || !l.layout || !l.layout['text-field']) return;
@@ -363,8 +365,8 @@ function onStyle() {
   map.addSource('track', {type: 'geojson', data: emptyLine});
   map.addSource('route', {type: 'geojson', data: emptyLine});
   map.addLayer({id: 'track', type: 'line', source: 'track', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#4aa3ff', 'line-width': 4, 'line-opacity': .45}}, firstSym);
-  map.addLayer({id: 'route-case', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': night ? '#0b2e66' : '#ffffff', 'line-width': 12}}, firstSym);
-  map.addLayer({id: 'route', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#2f7cf6', 'line-width': 7}}, firstSym);
+  map.addLayer({id: 'route-case', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': night ? '#06204d' : '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 15, 18, 22]}}, firstSym);
+  map.addLayer({id: 'route', type: 'line', source: 'route', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#3d8bff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 5, 16, 10, 18, 15]}}, firstSym);
   drawTrack(true); if (nav) drawRoute();
 }
 function setTheme() {
@@ -661,13 +663,33 @@ function fitPad() {
   const top = st.layout === 'center' ? H * .5 : 80;
   return m ? {left: p.b, right: p.a, top, bottom: 50} : {left: p.a, right: p.b, top, bottom: 50};
 }
-function drawRoute() {
+// while navigating only the road still ahead is drawn, starting at the rider
+function drawRoute(nr) {
   if (!map || !styleOk || !map.getSource('route')) return;
-  map.getSource('route').setData(nav && nav.shape.length ? {type: 'Feature', geometry: {type: 'LineString', coordinates: nav.shape.map(p => [p[1], p[0]])}, properties: {}} : emptyLine);
+  let pts = nav && nav.shape.length ? nav.shape : [];
+  if (nr && nav.active) {
+    const a = nav.shape[nr.i], b = nav.shape[nr.i + 1];
+    pts = [[a[0] + (b[0] - a[0]) * nr.u, a[1] + (b[1] - a[1]) * nr.u]].concat(nav.shape.slice(nr.i + 1));
+  }
+  map.getSource('route').setData(pts.length > 1 ? {type: 'Feature', geometry: {type: 'LineString', coordinates: pts.map(p => [p[1], p[0]])}, properties: {}} : emptyLine);
+}
+// a white turn sign on the map where the next turn is
+let turnMarker = null, turnKey = '';
+function drawTurnMark(next, icon) {
+  if (!map) return;
+  if (!next) { if (turnMarker) turnMarker.remove(); turnMarker = null; turnKey = ''; return; }
+  const p = nav.shape[Math.min(next.idx, nav.shape.length - 1)];
+  if (!turnMarker) {
+    const el = document.createElement('div');
+    el.style.cssText = 'width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45),0 0 0 3px #3d8bff;display:grid;place-items:center';
+    turnMarker = new maplibregl.Marker({element: el}).setLngLat([p[1], p[0]]).addTo(map);
+  }
+  turnMarker.setLngLat([p[1], p[0]]);
+  if (turnKey !== icon) { turnKey = icon; turnMarker.getElement().innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1f6bf0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${TI[icon]}"/></svg>`; }
 }
 function clearNav() {
   nav = null; if (destMarker) destMarker.remove(); destMarker = null;
-  drawRoute(); $('rcard').classList.remove('on'); root.classList.remove('nav');
+  drawTurnMark(null); drawRoute(); $('rcard').classList.remove('on'); root.classList.remove('nav');
   $('road').textContent = demoTimer ? '示範路線' : ''; roadAt = 0; drawTrip();
 }
 $('rclear').onclick = clearNav;
@@ -686,7 +708,7 @@ function nearest(p) {
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
     const u = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
     const d = Math.hypot(ax + u * dx, ay + u * dy);
-    if (!best || d < best.d) best = {i, d, along: nav.cum[i] + u * (nav.cum[i + 1] - nav.cum[i])};
+    if (!best || d < best.d) best = {i, u, d, along: nav.cum[i] + u * (nav.cum[i + 1] - nav.cum[i])};
   }
   return best;
 }
@@ -707,6 +729,7 @@ function updateNav() {
   const toNext = Math.max(0, nav.cum[Math.min(next.idx, nav.cum.length - 1)] - nr.along);
   const [icon, label] = turnOf(next.type);
   showTurn(icon, fmtDist(toNext), label + (next.name ? ' · ' + next.name : ''));
+  drawRoute(nr); drawTurnMark(icon === 'arrive' ? null : next, icon);
   const remain = Math.max(0, nav.total - nr.along), secs = nav.total ? nav.time * remain / nav.total : 0;
   const eta = new Date(Date.now() + secs * 1000);
   $('road').textContent = `${eta.getHours()}:${String(eta.getMinutes()).padStart(2, '0')} 到達 · 剩 ${fmtDist(remain)} · ${fmtMin(secs)}`;
